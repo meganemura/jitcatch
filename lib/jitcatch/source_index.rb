@@ -1107,7 +1107,7 @@ module JitCatch
     # the string itself.
     #: (Prism::ConstantReadNode node) -> Array[String]
     def held_paths(node)
-      value = @constant_values[node.location.start_offset]
+      value = @constant_values.fetch(node.location.start_offset, nil)
       return [] unless value
 
       found = [] #: Array[String]

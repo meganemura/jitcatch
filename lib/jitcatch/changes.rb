@@ -806,8 +806,8 @@ module JitCatch
     # names `Targets` and one that writes only `"text".scan` does not.
     #: (SourceIndex::Method node) -> Regexp?
     def owner_named(node)
-      owner = node.qualifier.split("::").last
-      owner ? /\b#{Regexp.escape(owner)}\b/ : nil
+      owner = node.qualifier.split("::").last.to_s
+      owner.empty? ? nil : /\b#{Regexp.escape(owner)}\b/
     end
 
     # A reader or a member (`attr_reader :file`, `Data.define(:code, :line)`)
