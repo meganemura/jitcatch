@@ -38,6 +38,11 @@ module JitCatch
       lines.concat(dependency_lines(Array(doc["dependencies"])))
       lines.concat(constant_lines(doc["constants"]))
       lines.concat(method_lines(doc["methods"], reader_counts(doc["readers"])))
+      unlisted = Array(doc["unlisted_code"]) #: Array[doc]
+      unlisted.each do |entry|
+        ranges = entry["lines"].map { |first, last| first == last ? first.to_s : "#{first}-#{last}" }
+        lines << "top-level code changed, not listed: #{entry["file"]}:#{ranges.join(",")}"
+      end
       lines.concat(reader_lines(shown_readers(doc["readers"], readers_limit))) if doc["readers"]
       lines.concat(entrypoint_lines(doc["entrypoints"]))
       skipped = Array(doc["factories_skipped"]) #: Array[doc]

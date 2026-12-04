@@ -104,6 +104,7 @@ module JitCatch
         "constants" => constants.map { |item| constant_hash(item) },
         "methods" => methods.map { |item| method_hash(item) },
         "changed_lines" => changed_lines(hunks),
+        "unlisted_code" => unlisted_code(hunks, head_idx),
         "entrypoints" => entrypoints,
         "factories_skipped" => factories.select(&:reason).map { |factory| { "file" => factory.file, "line" => factory.line, "name" => factory.name, "reason" => factory.reason } }
       }.merge(readers ? { "readers" => readers } : {})
@@ -200,6 +201,24 @@ module JitCatch
         ranges = file["hunks"].reject { |hunk| hunk["new_count"].zero? }.map { |hunk| [hunk["new_start"], hunk["new_start"] + hunk["new_count"] - 1] }
         [path, ranges] if file["new_path"] && ranges.any?
       }.sort.to_h
+    end
+
+    # The head lines each library file's hunks wrote in its top-level code,
+    # which no method or constant lists. Without them a change to the
+    # setup a script runs at its top level read as a change to its
+    # constants alone.
+    #: (Hash[String, doc] hunks, doc head_idx) -> Array[doc]
+    def unlisted_code(hunks, head_idx)
+      hunks.keys.sort.filter_map do |path|
+        index = head_idx["indexes"][path]
+        next if index.nil? || test_file?(path)
+
+        written = changed_lines(hunks.slice(path)).fetch(path, [])
+        lines = written.flat_map { |first, last|
+          index.loose_code.filter_map { |start, finish| [[start, first].max, [finish, last].min] if start <= last && finish >= first }
+        }.uniq.sort
+        { "file" => path, "lines" => lines } unless lines.empty?
+      end
     end
 
     #: (Array[doc] files) -> Hash[String, doc]

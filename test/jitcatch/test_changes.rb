@@ -1059,6 +1059,30 @@ class TestChanges < Minitest::Test
     end
   end
 
+  # Code outside every class, module, and def of a library file, as a
+  # script run by its path or a Rails initializer holds, is no method. The
+  # brief names the lines the change wrote there, so a reader knows the
+  # methods: list leaves part of the change out. A test file and an
+  # executable, whose top level is `exe/tool <main>`, have none.
+  def test_changed_top_level_code_is_named_as_not_listed
+    script = "require \"open3\"\n\nclass Tool\n  def go = 1\nend\n\nwork = Open3.capture2e(\"a\")\nputs work\n"
+    with_repo do |repo|
+      repo.write("lib/run.rb", script)
+      repo.write("test/run_test.rb", "puts 1\n")
+      repo.commit("base", date: "2026-02-11T00:00:00Z")
+      repo.branch("base")
+      repo.write("lib/run.rb", script.sub("\"a\"", "\"b\"").sub("def go = 1", "def go = 2"))
+      repo.write("test/run_test.rb", "puts 2\n")
+      repo.commit("Change both.", date: "2026-02-12T00:00:00Z")
+
+      doc = JitCatch::Changes.between(repo.dir, "base", "HEAD")
+
+      assert_equal ["Tool#go"], doc["methods"].map { |method| method["name"] }
+      assert_equal [{ "file" => "lib/run.rb", "lines" => [[7, 7]] }], doc["unlisted_code"]
+      assert_includes JitCatch::Render.context_text(doc), "\ntop-level code changed, not listed: lib/run.rb:7\n"
+    end
+  end
+
   # A test reaches a callback through the call ActiveRecord runs it from,
   # never by its name. The table of which call runs which declaration is
   # Rails's; a class outside ActiveRecord gets none.

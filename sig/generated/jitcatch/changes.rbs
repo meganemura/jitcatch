@@ -108,6 +108,13 @@ module JitCatch
     # : (Hash[String, doc] hunks) -> Hash[String, Array[[Integer, Integer]]]
     def changed_lines: (Hash[String, doc] hunks) -> Hash[String, Array[[ Integer, Integer ]]]
 
+    # The head lines each library file's hunks wrote in its top-level code,
+    # which no method or constant lists. Without them a change to the
+    # setup a script runs at its top level read as a change to its
+    # constants alone.
+    # : (Hash[String, doc] hunks, doc head_idx) -> Array[doc]
+    def unlisted_code: (Hash[String, doc] hunks, doc head_idx) -> Array[doc]
+
     # : (Array[doc] files) -> Hash[String, doc]
     def index_hunks: (Array[doc] files) -> Hash[String, doc]
 

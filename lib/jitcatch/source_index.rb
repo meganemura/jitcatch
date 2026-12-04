@@ -214,6 +214,11 @@ module JitCatch
     attr_reader :calls #: Array[Call]
     attr_reader :private_constants #: Array[String]
     attr_reader :parse_error #: String?
+    # The line ranges of the file's top-level statements that are no
+    # method, constant, class, or module, as the code of a script run by
+    # its path or of a Rails initializer. An executable's top level is its
+    # `<main>` method, so it has none.
+    attr_reader :loose_code #: Array[[Integer, Integer]]
 
     # @rbs @script: bool
     # @rbs @source: String
@@ -333,6 +338,7 @@ module JitCatch
       @compared = {}
       @factory_calls = Hash.new { |hash, key| hash[key] = [] }
       @endpoints = {}
+      @loose_code = []
     end
 
     #: () -> self
@@ -347,6 +353,7 @@ module JitCatch
       @set_once = constants_set_once(result.value)
       scan_body(result.value, "", :public, false)
       main = @script ? record_script(result.value) : nil
+      @loose_code = loose_ranges(result.value) unless @script
       @spec_helpers = spec_helper_names(result.value)
       walk(result.value, "", false, main)
       type_local_variables
@@ -1017,6 +1024,14 @@ module JitCatch
         nodes.concat(node.compact_child_nodes)
       end
       values.filter_map { |name, found| [name, found.first] if found.one? }.to_h
+    end
+
+    #: (Prism::ProgramNode program) -> Array[[Integer, Integer]]
+    def loose_ranges(program)
+      listed = [Prism::ClassNode, Prism::ModuleNode, Prism::DefNode, Prism::ConstantWriteNode, Prism::ConstantPathWriteNode]
+      program.statements.body.filter_map do |stmt|
+        [stmt.location.start_line, stmt.location.end_line] unless listed.any? { |kind| stmt.is_a?(kind) }
+      end
     end
 
     # The value of each constant the file sets exactly once, by its bare

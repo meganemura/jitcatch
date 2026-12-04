@@ -72,7 +72,7 @@ What counts as a method, in any Ruby:
 
 Methods in test files (under `test/` or `spec/`, or named `test_*.rb` or `*_test.rb`) are not listed, and are not entry points. The changed test files still appear under `files:`.
 
-An executable under `exe/` or `bin/` with no suffix and a `ruby` line after `#!` is read as Ruby. Its code outside a `def`, a class, or a module is one method, `exe/tool <main>` (`kind: "script"` in `--json`), so a change to its usage text or to the `case` that picks a command is listed with its old and new source. Its `tests:` are the test files that write its path, and a candidate that starts it (`IO.popen(["ruby", "exe/tool"])`) mentions it, so a row can name it as its related id.
+An executable under `exe/` or `bin/` with no suffix and a `ruby` line after `#!` is read as Ruby. Its code outside a `def`, a class, or a module is one method, `exe/tool <main>` (`kind: "script"` in `--json`), so a change to its usage text or to the `case` that picks a command is listed with its old and new source. Its `tests:` are the test files that write its path, and a candidate that starts it (`IO.popen(["ruby", "exe/tool"])`) mentions it, so a row can name it as its related id. The top-level code of any other `.rb` file outside the tests, as a script run with `ruby lib/tool/run.rb` or a Rails initializer holds, is no method. When the change writes there, the brief prints `top-level code changed, not listed: lib/tool/run.rb:47-49` after `methods:` (`unlisted_code` in `--json`): read those lines in the diff, since no method entry shows them.
 
 ### Tests, entry points, and readers
 
