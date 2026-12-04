@@ -238,6 +238,7 @@ module JitCatch
     # @rbs @factory_calls: Hash[String?, Array[[String, String, Array[String]]]]
     # @rbs @endpoints: Hash[Integer, String]
     # @rbs @string_constants: Hash[String, String]
+    # @rbs @set_once: Hash[String, Prism::Node]
     # @rbs @spec_helpers: Array[String]
 
     # The classes whose `new` the file made private, so no test builds them
@@ -343,6 +344,7 @@ module JitCatch
       end
 
       @string_constants = string_constants(result.value)
+      @set_once = constants_set_once(result.value)
       scan_body(result.value, "", :public, false)
       main = @script ? record_script(result.value) : nil
       @spec_helpers = spec_helper_names(result.value)
@@ -1017,6 +1019,50 @@ module JitCatch
       values.filter_map { |name, found| [name, found.first] if found.one? }.to_h
     end
 
+    # The value of each constant the file sets exactly once, by its bare
+    # name. A test file often names a long constant by a short one
+    # (`L = Engine::ClaimLine`) or holds the path of a script in one
+    # (`BIN = File.expand_path("../bin/tool", __dir__)`). A name set twice
+    # could hold either value where it is read, so it is left out.
+    #: (Prism::Node root) -> Hash[String, Prism::Node]
+    def constants_set_once(root)
+      values = Hash.new { |hash, key| hash[key] = [] } #: Hash[String, Array[Prism::Node]]
+      nodes = [root] #: Array[Prism::Node]
+      until nodes.empty?
+        node = nodes.pop #: Prism::Node
+        values[node.name.to_s] << node.value if node.is_a?(Prism::ConstantWriteNode)
+        nodes.concat(node.compact_child_nodes)
+      end
+      values.filter_map { |name, found| [name, found.first] if found.one? }.to_h
+    end
+
+    # The constant a constant read names: the one it was set to, when the
+    # file set it once to another constant, and itself otherwise.
+    #: (Prism::ConstantReadNode | Prism::ConstantPathNode node) -> String?
+    def constant_named(node)
+      value = @set_once[node.name.to_s] if node.is_a?(Prism::ConstantReadNode)
+      aliased = const_name(value) if value.is_a?(Prism::ConstantReadNode) || value.is_a?(Prism::ConstantPathNode)
+      aliased || const_name(node)
+    end
+
+    # The path strings in the value of a constant the file set once, which
+    # a test that reads the constant writes as surely as one that writes
+    # the string itself.
+    #: (Prism::ConstantReadNode node) -> Array[String]
+    def held_paths(node)
+      value = @set_once[node.name.to_s]
+      return [] unless value && !value.is_a?(Prism::ConstantReadNode)
+
+      found = [] #: Array[String]
+      nodes = [value] #: Array[Prism::Node]
+      until nodes.empty?
+        current = nodes.pop #: Prism::Node
+        found << current.unescaped if current.is_a?(Prism::StringNode) && current.unescaped.valid_encoding? && current.unescaped.match?(PATH_LIKE)
+        nodes.concat(current.compact_child_nodes)
+      end
+      found
+    end
+
     # A request a test sends, as `post "/things/#{thing.id}/refresh"`, by
     # verb and path, with no query string and a `*` for each segment the
     # test computes; or by verb and path helper, as `post things_path` is.
@@ -1484,6 +1530,11 @@ module JitCatch
         node.compact_child_nodes.each { |child| walk(child, qualifier, singleton_context, enclosing) }
       when Prism::CallTargetNode, Prism::ConstantReadNode, Prism::ConstantPathNode
         refer(enclosing, name_of(node))
+        if node.is_a?(Prism::ConstantReadNode)
+          named = constant_named(node).to_s
+          named.split("::").each { |segment| refer(enclosing, segment) } unless named == node.name.to_s
+          @paths[enclosing].concat(held_paths(node))
+        end
         node.compact_child_nodes.each { |child| walk(child, qualifier, singleton_context, enclosing) }
       when Prism::SymbolNode
         refer(enclosing, node.unescaped)
@@ -1649,7 +1700,7 @@ module JitCatch
       when nil, Prism::SelfNode
         Receiver.new(kind: "self", const: nil)
       when Prism::ConstantReadNode, Prism::ConstantPathNode
-        Receiver.new(kind: "singleton", const: const_name(node))
+        Receiver.new(kind: "singleton", const: constant_named(node))
       when Prism::InstanceVariableReadNode
         Receiver.new(kind: "ivar", const: node.name.to_s)
       when Prism::LocalVariableReadNode
@@ -1683,7 +1734,7 @@ module JitCatch
       return nil unless node.name == :new
 
       receiver = node.receiver
-      const_name(receiver) if receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode)
+      constant_named(receiver) if receiver.is_a?(Prism::ConstantReadNode) || receiver.is_a?(Prism::ConstantPathNode)
     end
 
     # Prism 0.19, the default on Ruby 3.3, has no ConstantPathNode#name: the

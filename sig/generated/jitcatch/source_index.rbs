@@ -355,6 +355,8 @@ module JitCatch
 
     @string_constants: Hash[String, String]
 
+    @set_once: Hash[String, Prism::Node]
+
     @spec_helpers: Array[String]
 
     # The classes whose `new` the file made private, so no test builds them
@@ -625,6 +627,25 @@ module JitCatch
     # followed.
     # : (Prism::Node root) -> Hash[String, String]
     def string_constants: (Prism::Node root) -> Hash[String, String]
+
+    # The value of each constant the file sets exactly once, by its bare
+    # name. A test file often names a long constant by a short one
+    # (`L = Engine::ClaimLine`) or holds the path of a script in one
+    # (`BIN = File.expand_path("../bin/tool", __dir__)`). A name set twice
+    # could hold either value where it is read, so it is left out.
+    # : (Prism::Node root) -> Hash[String, Prism::Node]
+    def constants_set_once: (Prism::Node root) -> Hash[String, Prism::Node]
+
+    # The constant a constant read names: the one it was set to, when the
+    # file set it once to another constant, and itself otherwise.
+    # : (Prism::ConstantReadNode | Prism::ConstantPathNode node) -> String?
+    def constant_named: (Prism::ConstantReadNode | Prism::ConstantPathNode node) -> String?
+
+    # The path strings in the value of a constant the file set once, which
+    # a test that reads the constant writes as surely as one that writes
+    # the string itself.
+    # : (Prism::ConstantReadNode node) -> Array[String]
+    def held_paths: (Prism::ConstantReadNode node) -> Array[String]
 
     # A request a test sends, as `post "/things/#{thing.id}/refresh"`, by
     # verb and path, with no query string and a `*` for each segment the

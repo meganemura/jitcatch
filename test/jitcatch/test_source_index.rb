@@ -117,6 +117,51 @@ class TestSourceIndex < Minitest::Test
     assert_equal ["../bin/b", "exe/tool"], index.paths_named("T#test_a", nil)
   end
 
+  # A constant the file sets once to another constant is that constant,
+  # so `L.value_text` is a call of `Engine::ClaimLine.value_text`. One set
+  # twice could hold either, so it names only itself.
+  def test_a_constant_set_once_to_a_constant_names_that_constant
+    source = <<~RUBY
+      class ValueTextTest
+        L = Engine::ClaimLine
+        R = Engine::Run
+        R = Engine::Other
+
+        def test_a
+          L.value_text(2)
+          L.new.total
+          R.go
+        end
+      end
+    RUBY
+    index = JitCatch::SourceIndex.parse(source, file: "test/value_text_test.rb")
+    names = index.referenced_names("ValueTextTest#test_a")
+
+    assert_equal ["ClaimLine", "Engine::ClaimLine#total", "Engine::ClaimLine.new", "Engine::ClaimLine.value_text"], names.grep(/ClaimLine/)
+    assert_equal [], names.grep(/Engine::(?:Run|Other)\./)
+  end
+
+  # A path a constant holds, as `BIN = File.expand_path("../bin/tool",
+  # __dir__)`, is written by each test that reads the constant.
+  def test_a_constant_set_once_to_a_path_is_a_path_its_readers_write
+    source = <<~RUBY
+      class T
+        BIN = File.expand_path("../bin/tool", __dir__)
+
+        def test_a
+          Process.spawn(BIN)
+        end
+
+        def test_b
+          run("x")
+        end
+      end
+    RUBY
+    index = JitCatch::SourceIndex.parse(source, file: "test/t.rb")
+
+    assert_equal [["../bin/tool"], []], [index.paths_named("T#test_a", nil), index.paths_named("T#test_b", nil)]
+  end
+
   def test_calls_name_the_enclosing_method_in_each_singleton_context
     source = <<~RUBY
       module Shop

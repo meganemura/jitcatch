@@ -1062,6 +1062,9 @@ jitcatch を bundle している Rails アプリでは、`bin/rails hyperdrive:i
   `"exe/tool"` や `"../bin/x"` のような相対パスの形の文字列が head のファイルを指すときは、テストが別のプロセスで起動するスクリプトとみなし、そのファイルの中の名前も言及になる。
   パスは、リポジトリの根から、候補のディレクトリから、または候補の隣で `File.expand_path` が読むとおりに読む。
   `assert_includes error.backtrace.first, "lib/tool/model.rb"` や `include("lib/x.rb")` のように、アサーションやマッチャーが直接比べる文字列は期待するテキストであり、スクリプトを指さない。
+  ファイルが一度だけ代入する定数は、その値として読む。
+  `L = Engine::ClaimLine` のあとの `L.value_text` は `Engine::ClaimLine.value_text` への言及になり、`BIN = File.expand_path("../bin/tool", __dir__)` を読むテストはスクリプト `bin/tool` を指す。
+  二度代入する定数は、その定数自身だけを指す。
   別のファイルのヘルパーは読まない。
 - `--workers` を渡さなければ、ファイルは 1 つずつ実行する。
   1 つのファイルの base 側と head 側は、それぞれの worktree で同時に走る。
