@@ -567,7 +567,8 @@ class TestChangesGraph < Minitest::Test
       assert_equal [["Shop#cap", "affected"], ["Shop#id", "affected"], ["Shop#price", "modified"]],
         methods.values.map { |method| method.values_at("name", "change") }.sort
       assert_nil methods.fetch("Shop#price")["via_constant"]
-      assert_equal %w[price_test.rb spec/shop_spec.rb test_price.rb], methods["Shop#price"]["existing_tests"].map { |hit| hit["file"] }
+      # Files that name Shop come before the bare grep hit.
+      assert_equal %w[spec/shop_spec.rb test_price.rb price_test.rb], methods["Shop#price"]["existing_tests"].map { |hit| hit["file"] }
       assert_equal [], methods.fetch("Shop#id")["existing_tests"]
     end
   end

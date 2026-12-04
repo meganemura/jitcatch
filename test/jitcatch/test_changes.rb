@@ -269,8 +269,9 @@ class TestChanges < Minitest::Test
       tests = doc["methods"].to_h { |method| [method["name"], method["existing_tests"].map { |hit| hit["file"] }] }
 
       # order_test.rb names Scan, the namespace around Hit, which a test
-      # that gets its hits from a Scan method writes.
-      assert_equal({ "Scan.label" => %w[test/fixture/shop/test/order_test.rb], "Scan::Hit#code" => %w[test/fixture/shop/test/order_test.rb test/hit_test.rb] }, tests)
+      # that gets its hits from a Scan method writes. hit_test.rb names
+      # Hit itself, so it comes first.
+      assert_equal({ "Scan.label" => %w[test/fixture/shop/test/order_test.rb], "Scan::Hit#code" => %w[test/hit_test.rb test/fixture/shop/test/order_test.rb] }, tests)
     end
   end
 
@@ -1051,11 +1052,11 @@ class TestChanges < Minitest::Test
       doc = JitCatch::Changes.between(repo.dir, "base", "HEAD")
       scan = doc["methods"].find { |method| method["name"] == "Targets.scan" }
 
-      assert_equal %w[test/a_test.rb test/b_test.rb test/c_test.rb test/d_test.rb test/targets_test.rb],
+      assert_equal %w[test/targets_test.rb test/a_test.rb test/b_test.rb test/c_test.rb test/d_test.rb],
         scan["existing_tests"].map { |hit| hit["file"] }
       assert_equal 2, scan["existing_tests_omitted"]
       assert_includes JitCatch::Render.context_text(doc),
-        "    tests: test/a_test.rb grep; test/b_test.rb grep; test/c_test.rb grep; test/d_test.rb grep; test/targets_test.rb grep (+2 more)\n"
+        "    tests: test/targets_test.rb grep; test/a_test.rb grep; test/b_test.rb grep; test/c_test.rb grep; test/d_test.rb grep (+2 more)\n"
     end
   end
 
@@ -1119,8 +1120,8 @@ class TestChanges < Minitest::Test
       assert_equal [
         { "file" => "spec/models/create_spec.rb", "via" => "callback", "calls" => ["Loan.create!"] },
         { "file" => "spec/models/factory_spec.rb", "via" => "callback", "calls" => ["create(:loan)"] },
-        { "file" => "spec/models/named_spec.rb", "via" => "grep" },
-        { "file" => "spec/models/save_spec.rb", "via" => "callback", "calls" => ["Loan#save!"] }
+        { "file" => "spec/models/save_spec.rb", "via" => "callback", "calls" => ["Loan#save!"] },
+        { "file" => "spec/models/named_spec.rb", "via" => "grep" }
       ], by_name["Loan#count_save"]["existing_tests"]
       assert_equal %w[spec/models/destroy_spec.rb], by_name["Loan#archived_mark"]["existing_tests"].map { |hit| hit["file"] }
 

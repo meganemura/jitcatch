@@ -611,7 +611,9 @@ module JitCatch
               grep_hits(test_sources, node.bare_name, owner_pattern(node), owner_named(node)))
           end
         end
-        method["existing_tests"] = found.first(TEST_CAP).sort_by { |hit| [hit["file"], hit["test"].to_s] }
+        # Each source lists its files best first, so the kept files print
+        # in that order and the one that names the owner leads the line.
+        method["existing_tests"] = found.first(TEST_CAP)
         method["existing_tests_omitted"] = [found.size - TEST_CAP, 0].max
         method["entry_point_tests"] = if @coverage || !method["existing_tests"].empty?
           []
