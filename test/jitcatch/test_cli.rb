@@ -123,9 +123,13 @@ class TestCLI < Minitest::Test
       }.each do |args, message|
         assert_equal ["", "jitcatch: #{message}\n", 1], cli(*args), args.join(" ")
       end
-      _out, err, status = cli("context", "--repo", repo.dir, "nope", "HEAD")
-      assert_equal 2, status
-      assert_match(/\Ajitcatch: git rev-parse failed: fatal: /, err)
+      # Two refs reach git, so the error names the one that failed.
+      assert_equal ["", "jitcatch: BASE nope names no commit (git rev-parse: fatal: Needed a single revision)\n", 2],
+        cli("context", "--repo", repo.dir, "nope", "HEAD")
+      assert_equal ["", "jitcatch: HEAD nope names no commit (git rev-parse: fatal: Needed a single revision)\n", 2],
+        cli("run", "--repo", repo.dir, "HEAD", "nope", repo.dir)
+      assert_equal ["", "jitcatch: BASE nope^ names no commit (git rev-parse: fatal: Needed a single revision)\n", 2],
+        cli("context", "--repo", repo.dir, "nope^", "HEAD")
     end
   end
 

@@ -38,19 +38,23 @@ module JitCatch
       @toplevel #: String
     end
 
-    #: (String ref) -> String
-    def rev(ref)
+    # `role` names the argument the ref came from, as `BASE`: a command
+    # takes two refs, and git's own message names neither.
+    #: (String ref, ?String? role) -> String
+    def rev(ref, role = nil)
       git("rev-parse", "--verify", "--end-of-options", "#{ref}^{commit}").strip
+    rescue GitError => err
+      raise GitError, "#{[role, ref].compact.join(" ")} names no commit (#{err.message.sub(" failed:", ":")})"
     end
 
     # `ROOT^` names nothing in git. Reading it as the empty tree lets a
     # review of the first commit use the same BASE HEAD form as any other.
     #: (String ref) -> String
     def base_rev(ref)
-      rev(ref)
-    rescue GitError
+      rev(ref, "BASE")
+    rescue GitError => err
       child = ref.to_s[/\A(.+?)(?:\^1?|~1?)\z/, 1]
-      raise unless child && root_commit?(rev(child))
+      raise err unless child && root_commit?(child)
 
       empty_tree
     end
@@ -201,9 +205,12 @@ module JitCatch
 
     private
 
-    #: (String sha) -> bool
-    def root_commit?(sha)
-      git("rev-list", "--parents", "-n", "1", "--end-of-options", sha).split.size == 1
+    # A ref that names no commit is no root, so the caller reports its own ref.
+    #: (String ref) -> bool
+    def root_commit?(ref)
+      git("rev-list", "--parents", "-n", "1", "--end-of-options", "#{ref}^{commit}").split.size == 1
+    rescue GitError
+      false
     end
 
     #: () -> String

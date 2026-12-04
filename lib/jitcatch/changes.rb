@@ -64,7 +64,7 @@ module JitCatch
     #: () -> doc
     def build
       base = @git.base_rev(@base_ref)
-      head = @git.rev(@head_ref)
+      head = @git.rev(@head_ref, "HEAD")
       files = DiffParser.name_status(@git.name_status(base, head))
       diff = DiffParser.parse(@git.diff(base, head))
       hunks = index_hunks(diff)

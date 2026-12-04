@@ -27,8 +27,10 @@ module JitCatch
     # : () -> String
     def toplevel: () -> String
 
-    # : (String ref) -> String
-    def rev: (String ref) -> String
+    # `role` names the argument the ref came from, as `BASE`: a command
+    # takes two refs, and git's own message names neither.
+    # : (String ref, ?String? role) -> String
+    def rev: (String ref, ?String? role) -> String
 
     # `ROOT^` names nothing in git. Reading it as the empty tree lets a
     # review of the first commit use the same BASE HEAD form as any other.
@@ -110,8 +112,9 @@ module JitCatch
 
     private
 
-    # : (String sha) -> bool
-    def root_commit?: (String sha) -> bool
+    # A ref that names no commit is no root, so the caller reports its own ref.
+    # : (String ref) -> bool
+    def root_commit?: (String ref) -> bool
 
     # : () -> String
     def empty_tree: () -> String
