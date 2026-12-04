@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- The skill says how to review commits whose `Gemfile` cannot install on any Ruby at hand: commit the `Gemfile` change on BASE in a scratch clone, cherry-pick the commits onto a branch from it, and pass the two branches.
 - A ref that names no commit stops `context` and `run` with an error that names it and the argument it came from, as `jitcatch: BASE no-such-ref names no commit (git rev-parse: fatal: Needed a single revision)`. Before, the message named neither.
 - A constant a test file sets once reads as its value. `L = Engine::ClaimLine` makes `L.value_text` a mention of `Engine::ClaimLine.value_text`, so the row gets the related id and `touches:changed_method`, and a test that passes `BIN = File.expand_path("../bin/tool", __dir__)` to `Process.spawn` names the script `bin/tool`. Before, both rows had no related id.
 - A `tests:` line in `context` keeps the files that make the call or name the method's class when it cuts the list to five, and ends with `(+N more)` for the files it left out (`existing_tests_omitted` in `--json`). Before, the list was cut by file name with no count, so the one test that called `Targets.scan` was dropped behind five files that called `String#scan`.
