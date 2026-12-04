@@ -2540,6 +2540,54 @@ class TestRunner < Minitest::Test
     end
   end
 
+  # Without --setup-timeout, --timeout limits the setup and the bundle
+  # check, and the report names that limit.
+  def test_without_a_setup_timeout_the_test_timeout_limits_the_setup
+    with_repo do |repo|
+      repo.write("lib/calc.rb", "class Calc\nend\n")
+      repo.commit("base", date: "2026-02-11T00:00:00Z")
+      repo.branch("base")
+      repo.write("README.md", "head\n")
+      repo.commit("Touch readme.", date: "2026-02-12T00:00:00Z")
+      tests = File.join(repo.dir, "candidates")
+      write_tests(tests, { "a_test.rb" => candidate_source("ATest", "test_a", "assert true") })
+      # The bundle check ends in a second; `sleep 30` does not.
+      within_three = ->(waiter) { !waiter.join(3).nil? }
+      never_in_time = ->(_waiter) { false }
+
+      setup = assert_raises(JitCatch::EnvironmentError) do
+        JitCatch::Runner.run(repo.dir, "base", "HEAD", tests, reruns: 0, timeout: 1, setup: "sleep 30", finished_in_time: within_three)
+      end
+      check = assert_raises(JitCatch::EnvironmentError) do
+        JitCatch::Runner.run(repo.dir, "base", "HEAD", tests, reruns: 0, timeout: 1, finished_in_time: never_in_time)
+      end
+
+      [setup, check].each do |err|
+        assert_equal [["base", ["timed out after 1s"]], ["head", ["timed out after 1s"]]], err.doc["setup_failed"].map { |failure| failure.values_at("side", "stderr") }
+      end
+      assert_equal ["sleep 30", "ruby -e 'require \"minitest\"'"], [setup, check].map { |err| err.doc["setup_failed"].first["command"] }
+    end
+  end
+
+  # Each worker has its own pair of checkouts, and the setup runs in each.
+  # A setup that fails in every checkout is one failure per side.
+  def test_a_setup_that_fails_in_every_worker_reports_each_side_once
+    with_repo do |repo|
+      repo.write("lib/calc.rb", "class Calc\nend\n")
+      repo.commit("base", date: "2026-02-11T00:00:00Z")
+      repo.branch("base")
+      repo.write("README.md", "head\n")
+      repo.commit("Touch readme.", date: "2026-02-12T00:00:00Z")
+      tests = File.join(repo.dir, "candidates")
+      write_tests(tests, { "a_test.rb" => candidate_source("ATest", "test_a", "assert true"), "b_test.rb" => candidate_source("BTest", "test_b", "assert true") })
+
+      err = assert_raises(JitCatch::EnvironmentError) do
+        JitCatch::Runner.run(repo.dir, "base", "HEAD", tests, reruns: 0, workers: 2, setup: "echo broke >&2; exit 1")
+      end
+      assert_equal [["base", ["broke"]], ["head", ["broke"]]], err.doc["setup_failed"].map { |failure| failure.values_at("side", "stderr") }
+    end
+  end
+
   # A database client the shell points at a port of its own reaches the
   # app's default port in a checkout, because the child gets only the names
   # --env passes, and the refusal says nothing of the variable it lacked.
