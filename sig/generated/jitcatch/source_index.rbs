@@ -361,7 +361,7 @@ module JitCatch
 
     @string_constants: Hash[String, String]
 
-    @set_once: Hash[String, Prism::Node]
+    @constant_values: Hash[Integer, Prism::Node]
 
     @spec_helpers: Array[String]
 
@@ -637,16 +637,29 @@ module JitCatch
     # : (Prism::ProgramNode program) -> Array[[Integer, Integer]]
     def loose_ranges: (Prism::ProgramNode program) -> Array[[ Integer, Integer ]]
 
-    # The value of each constant the file sets exactly once, by its bare
-    # name. A test file often names a long constant by a short one
-    # (`L = Engine::ClaimLine`) or holds the path of a script in one
-    # (`BIN = File.expand_path("../bin/tool", __dir__)`). A name set twice
-    # could hold either value where it is read, so it is left out.
-    # : (Prism::Node root) -> Hash[String, Prism::Node]
-    def constants_set_once: (Prism::Node root) -> Hash[String, Prism::Node]
+    # The value each constant read in the file holds, by the read's offset,
+    # when the file set that constant exactly once. A file often names a
+    # long constant by a short one (`L = Engine::ClaimLine`) or holds the
+    # path of a script in one (`BIN = File.expand_path("../bin/tool",
+    # __dir__)`). A read finds its constant the way Ruby does, in the
+    # class or module bodies around it from the innermost out, so
+    # `Reader::Error = Parser::Error` says nothing about an `Error` read
+    # in `Writer`. A constant set twice, or also defined as a class or a
+    # module, could hold either value where it is read, so it holds none.
+    # : (Prism::Node root) -> Hash[Integer, Prism::Node]
+    def constant_values: (Prism::Node root) -> Hash[Integer, Prism::Node]
+
+    # A class or a module definition counts as a set with no value.
+    # : (Prism::Node node, String scope, Hash[String, Array[Prism::Node?]] sets) -> void
+    def collect_constant_sets: (Prism::Node node, String scope, Hash[String, Array[Prism::Node?]] sets) -> void
+
+    # : (Prism::Node node, String scope, Hash[String, Array[Prism::Node?]] sets, Hash[Integer, Prism::Node] values) -> void
+    def collect_constant_reads: (Prism::Node node, String scope, Hash[String, Array[Prism::Node?]] sets, Hash[Integer, Prism::Node] values) -> void
 
     # The constant a constant read names: the one it was set to, when the
-    # file set it once to another constant, and itself otherwise.
+    # file set it once to another constant, and itself otherwise. A path
+    # whose first segment is such a constant, as `X::Item` after `X =
+    # Engine::Cart`, names `Engine::Cart::Item`.
     # : (Prism::ConstantReadNode | Prism::ConstantPathNode node) -> String?
     def constant_named: (Prism::ConstantReadNode | Prism::ConstantPathNode node) -> String?
 
@@ -774,10 +787,11 @@ module JitCatch
     def walk: (Prism::Node node, String qualifier, bool singleton_context, String? enclosing) -> void
 
     # A string an assertion or a matcher compares with a value, as in
-    # `assert_includes error.backtrace.first, "lib/tool/model.rb"`, is
-    # text the test expects, not the path of a script it starts. Only a
-    # direct argument counts, so `assert_equal "1\n", IO.popen(["ruby",
-    # "exe/tool"], &:read)` still names `exe/tool`.
+    # `assert_includes error.backtrace.first, "lib/tool/model.rb"`, or a
+    # constant that holds one, is text the test expects, not the path of
+    # a script it starts. Only a direct argument counts, so `assert_equal
+    # "1\n", IO.popen(["ruby", "exe/tool"], &:read)` still names
+    # `exe/tool`.
     # : (Prism::CallNode node) -> void
     def mark_compared_strings: (Prism::CallNode node) -> void
 

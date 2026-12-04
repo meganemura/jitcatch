@@ -1067,7 +1067,10 @@ jitcatch を bundle している Rails アプリでは、`bin/rails hyperdrive:i
   ファイルが一度だけ代入する定数は、その値として読む。
   `L = Engine::ClaimLine` のあとの `L.value_text` は `Engine::ClaimLine.value_text` への言及になり、`BIN = File.expand_path("../bin/tool", __dir__)` を読むテストはスクリプト `bin/tool` を指す。
   `assert_includes error.backtrace.first, MODEL` のように、アサーションやマッチャーが直接比べる定数は、その文字列をじかに書いたときと同じく期待するテキストである。
-  二度代入する定数は、その定数自身だけを指す。
+  定数を読むところは、Ruby と同じく、それを囲むクラスとモジュールの本体から定数を探す。
+  そのため `Reader` の中の `Error = Parser::Error` は `Writer` 自身の `Error` を変えず、`X = Engine::Cart` のあとの `X::Item` は `Engine::Cart::Item` を指す。
+  二度代入する定数や、クラスかモジュールとしても定義する定数は、その定数自身だけを指す。
+  ライブラリのファイルでも同じなので、ライブラリでそのような定数を通した呼び出しは、その定数が指す定数の呼び出しになる。
   別のファイルのヘルパーは読まない。
 - `--workers` を渡さなければ、ファイルは 1 つずつ実行する。
   1 つのファイルの base 側と head 側は、それぞれの worktree で同時に走る。

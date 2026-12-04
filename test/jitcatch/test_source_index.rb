@@ -183,6 +183,40 @@ class TestSourceIndex < Minitest::Test
     assert_equal [[], []], [index.paths_named("T#test_a", nil), index.paths_named("T#test_b", nil)]
   end
 
+  # A read finds its constant in the class and module bodies around it,
+  # as Ruby does. `Error = Parser::Error` in `Reader` leaves `Writer`'s own
+  # `Error` alone, and a path whose first segment is a set constant reads
+  # through it.
+  def test_a_constant_read_finds_the_set_its_scope_sees
+    source = <<~RUBY
+      module Tool
+        X = Engine::Cart
+
+        class Reader
+          Error = Parser::Error
+
+          def fail!
+            Error.new("r")
+          end
+        end
+
+        class Writer
+          class Error < StandardError; end
+
+          def fail!
+            Error.new("w")
+            X::Item.build
+          end
+        end
+      end
+    RUBY
+    index = JitCatch::SourceIndex.parse(source, file: "lib/tool.rb")
+
+    assert_includes index.referenced_names("Tool::Reader#fail!"), "Parser::Error.new"
+    writer = index.referenced_names("Tool::Writer#fail!")
+    assert_equal ["Engine::Cart::Item.build", "Error.new"], writer.grep(/\.(?:new|build)\z/)
+  end
+
   def test_calls_name_the_enclosing_method_in_each_singleton_context
     source = <<~RUBY
       module Shop

@@ -243,7 +243,7 @@ module JitCatch
     # @rbs @factory_calls: Hash[String?, Array[[String, String, Array[String]]]]
     # @rbs @endpoints: Hash[Integer, String]
     # @rbs @string_constants: Hash[String, String]
-    # @rbs @set_once: Hash[String, Prism::Node]
+    # @rbs @constant_values: Hash[Integer, Prism::Node]
     # @rbs @spec_helpers: Array[String]
 
     # The classes whose `new` the file made private, so no test builds them
@@ -350,7 +350,7 @@ module JitCatch
       end
 
       @string_constants = string_constants(result.value)
-      @set_once = constants_set_once(result.value)
+      @constant_values = constant_values(result.value)
       scan_body(result.value, "", :public, false)
       main = @script ? record_script(result.value) : nil
       @loose_code = loose_ranges(result.value) unless @script
@@ -1034,30 +1034,70 @@ module JitCatch
       end
     end
 
-    # The value of each constant the file sets exactly once, by its bare
-    # name. A test file often names a long constant by a short one
-    # (`L = Engine::ClaimLine`) or holds the path of a script in one
-    # (`BIN = File.expand_path("../bin/tool", __dir__)`). A name set twice
-    # could hold either value where it is read, so it is left out.
-    #: (Prism::Node root) -> Hash[String, Prism::Node]
-    def constants_set_once(root)
-      values = Hash.new { |hash, key| hash[key] = [] } #: Hash[String, Array[Prism::Node]]
-      nodes = [root] #: Array[Prism::Node]
-      until nodes.empty?
-        node = nodes.pop #: Prism::Node
-        values[node.name.to_s] << node.value if node.is_a?(Prism::ConstantWriteNode)
-        nodes.concat(node.compact_child_nodes)
+    # The value each constant read in the file holds, by the read's offset,
+    # when the file set that constant exactly once. A file often names a
+    # long constant by a short one (`L = Engine::ClaimLine`) or holds the
+    # path of a script in one (`BIN = File.expand_path("../bin/tool",
+    # __dir__)`). A read finds its constant the way Ruby does, in the
+    # class or module bodies around it from the innermost out, so
+    # `Reader::Error = Parser::Error` says nothing about an `Error` read
+    # in `Writer`. A constant set twice, or also defined as a class or a
+    # module, could hold either value where it is read, so it holds none.
+    #: (Prism::Node root) -> Hash[Integer, Prism::Node]
+    def constant_values(root)
+      sets = Hash.new { |hash, key| hash[key] = [] } #: Hash[String, Array[Prism::Node?]]
+      collect_constant_sets(root, "", sets)
+      values = {} #: Hash[Integer, Prism::Node]
+      collect_constant_reads(root, "", sets, values)
+      values
+    end
+
+    # A class or a module definition counts as a set with no value.
+    #: (Prism::Node node, String scope, Hash[String, Array[Prism::Node?]] sets) -> void
+    def collect_constant_sets(node, scope, sets)
+      case node
+      when Prism::ClassNode, Prism::ModuleNode
+        nested = join_qual(scope, const_name(node.constant_path))
+        sets[nested] << nil
+        node.compact_child_nodes.each { |child| collect_constant_sets(child, nested, sets) }
+        return
+      when Prism::ConstantWriteNode
+        sets[join_qual(scope, node.name.to_s)] << node.value
       end
-      values.filter_map { |name, found| [name, found.first] if found.one? }.to_h
+      node.compact_child_nodes.each { |child| collect_constant_sets(child, scope, sets) }
+    end
+
+    #: (Prism::Node node, String scope, Hash[String, Array[Prism::Node?]] sets, Hash[Integer, Prism::Node] values) -> void
+    def collect_constant_reads(node, scope, sets, values)
+      case node
+      when Prism::ClassNode, Prism::ModuleNode
+        nested = join_qual(scope, const_name(node.constant_path))
+        node.compact_child_nodes.each { |child| collect_constant_reads(child, nested, sets, values) }
+        return
+      when Prism::ConstantReadNode
+        scopes = scope.split("::")
+        key = (0..scopes.size).map { |depth| join_qual(scopes.first(scopes.size - depth).join("::"), node.name.to_s) }.find { |name| sets.key?(name) }
+        found = key ? sets.fetch(key) : [] #: Array[Prism::Node?]
+        value = found.first if found.one?
+        values[node.location.start_offset] = value if value
+      end
+      node.compact_child_nodes.each { |child| collect_constant_reads(child, scope, sets, values) }
     end
 
     # The constant a constant read names: the one it was set to, when the
-    # file set it once to another constant, and itself otherwise.
+    # file set it once to another constant, and itself otherwise. A path
+    # whose first segment is such a constant, as `X::Item` after `X =
+    # Engine::Cart`, names `Engine::Cart::Item`.
     #: (Prism::ConstantReadNode | Prism::ConstantPathNode node) -> String?
     def constant_named(node)
-      value = @set_once[node.name.to_s] if node.is_a?(Prism::ConstantReadNode)
+      first = node #: Prism::Node?
+      first = first.parent while first.is_a?(Prism::ConstantPathNode)
+      written = const_name(node)
+      return written unless first.is_a?(Prism::ConstantReadNode) && written
+
+      value = @constant_values[first.location.start_offset]
       aliased = const_name(value) if value.is_a?(Prism::ConstantReadNode) || value.is_a?(Prism::ConstantPathNode)
-      aliased || const_name(node)
+      aliased ? aliased + written.delete_prefix(first.name.to_s) : written
     end
 
     # The path strings in the value of a constant the file set once, which
@@ -1065,13 +1105,12 @@ module JitCatch
     # the string itself.
     #: (Prism::ConstantReadNode node) -> Array[String]
     def held_paths(node)
-      value = @set_once[node.name.to_s]
-      return [] unless value && !value.is_a?(Prism::ConstantReadNode)
+      value = @constant_values[node.location.start_offset]
+      return [] unless value
 
       found = [] #: Array[String]
       nodes = [value] #: Array[Prism::Node]
-      until nodes.empty?
-        current = nodes.pop #: Prism::Node
+      while (current = nodes.pop)
         found << current.unescaped if current.is_a?(Prism::StringNode) && current.unescaped.valid_encoding? && current.unescaped.match?(PATH_LIKE)
         nodes.concat(current.compact_child_nodes)
       end
