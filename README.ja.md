@@ -1066,6 +1066,7 @@ jitcatch を bundle している Rails アプリでは、`bin/rails hyperdrive:i
   `assert_includes error.backtrace.first, "lib/tool/model.rb"` や `include("lib/x.rb")` のように、アサーションやマッチャーが直接比べる文字列は期待するテキストであり、スクリプトを指さない。
   ファイルが一度だけ代入する定数は、その値として読む。
   `L = Engine::ClaimLine` のあとの `L.value_text` は `Engine::ClaimLine.value_text` への言及になり、`BIN = File.expand_path("../bin/tool", __dir__)` を読むテストはスクリプト `bin/tool` を指す。
+  `assert_includes error.backtrace.first, MODEL` のように、アサーションやマッチャーが直接比べる定数は、その文字列をじかに書いたときと同じく期待するテキストである。
   二度代入する定数は、その定数自身だけを指す。
   別のファイルのヘルパーは読まない。
 - `--workers` を渡さなければ、ファイルは 1 つずつ実行する。

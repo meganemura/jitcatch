@@ -162,6 +162,27 @@ class TestSourceIndex < Minitest::Test
     assert_equal [["../bin/tool"], []], [index.paths_named("T#test_a", nil), index.paths_named("T#test_b", nil)]
   end
 
+  # A constant an assertion compares holds expected text, as the same
+  # string written in place does, so it names no script.
+  def test_a_constant_an_assertion_compares_names_no_path
+    source = <<~RUBY
+      class T
+        MODEL = "lib/tool/model.rb"
+
+        def test_a
+          assert_includes error.backtrace.first, MODEL
+        end
+
+        def test_b
+          assert_equal MODEL, error.path
+        end
+      end
+    RUBY
+    index = JitCatch::SourceIndex.parse(source, file: "test/t.rb")
+
+    assert_equal [[], []], [index.paths_named("T#test_a", nil), index.paths_named("T#test_b", nil)]
+  end
+
   def test_calls_name_the_enclosing_method_in_each_singleton_context
     source = <<~RUBY
       module Shop

@@ -1548,7 +1548,7 @@ module JitCatch
         if node.is_a?(Prism::ConstantReadNode)
           named = constant_named(node).to_s
           named.split("::").each { |segment| refer(enclosing, segment) } unless named == node.name.to_s
-          @paths[enclosing].concat(held_paths(node))
+          @paths[enclosing].concat(held_paths(node)) unless @compared.key?(node.location.start_offset)
         end
         node.compact_child_nodes.each { |child| walk(child, qualifier, singleton_context, enclosing) }
       when Prism::SymbolNode
@@ -1578,15 +1578,16 @@ module JitCatch
     end
 
     # A string an assertion or a matcher compares with a value, as in
-    # `assert_includes error.backtrace.first, "lib/tool/model.rb"`, is
-    # text the test expects, not the path of a script it starts. Only a
-    # direct argument counts, so `assert_equal "1\n", IO.popen(["ruby",
-    # "exe/tool"], &:read)` still names `exe/tool`.
+    # `assert_includes error.backtrace.first, "lib/tool/model.rb"`, or a
+    # constant that holds one, is text the test expects, not the path of
+    # a script it starts. Only a direct argument counts, so `assert_equal
+    # "1\n", IO.popen(["ruby", "exe/tool"], &:read)` still names
+    # `exe/tool`.
     #: (Prism::CallNode node) -> void
     def mark_compared_strings(node)
       return unless COMPARING_CALL.match?(node.name.to_s) && node.arguments
 
-      node.arguments.arguments.grep(Prism::StringNode).each { |arg| @compared[arg.location.start_offset] = true }
+      node.arguments.arguments.each { |arg| @compared[arg.location.start_offset] = true if arg.is_a?(Prism::StringNode) || arg.is_a?(Prism::ConstantReadNode) }
     end
 
     #: (Prism::CallNode node) -> bool
