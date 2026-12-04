@@ -214,9 +214,9 @@ module JitCatch
     attr_reader :calls #: Array[Call]
     attr_reader :private_constants #: Array[String]
     attr_reader :parse_error #: String?
-    # The line ranges of the file's top-level statements that are no
-    # method, constant, class, or module, as the code of a script run by
-    # its path or of a Rails initializer. An executable's top level is its
+    # The line ranges of the file's top-level statements that no method,
+    # constant, class, or module the index lists covers, as the code of a
+    # script run by its path or of a Rails initializer. An executable's top level is its
     # `<main>` method, so it has none.
     attr_reader :loose_code #: Array[[Integer, Integer]]
 
@@ -1026,12 +1026,14 @@ module JitCatch
       values.filter_map { |name, found| [name, found.first] if found.one? }.to_h
     end
 
+    # Lines are subtracted by what the index lists, not by the kind of
+    # node: a class in `if defined?(Rails)` is listed and so is not loose,
+    # and a def in a top-level `class_eval` block is not listed and so is.
     #: (Prism::ProgramNode program) -> Array[[Integer, Integer]]
     def loose_ranges(program)
-      listed = [Prism::ClassNode, Prism::ModuleNode, Prism::DefNode, Prism::ConstantWriteNode, Prism::ConstantPathWriteNode]
-      program.statements.body.filter_map do |stmt|
-        [stmt.location.start_line, stmt.location.end_line] unless listed.any? { |kind| stmt.is_a?(kind) }
-      end
+      listed = (@methods + @constants + @namespaces).flat_map { |entry| (entry.start_line..entry.end_line).to_a }
+      loose = program.statements.body.flat_map { |stmt| (stmt.location.start_line..stmt.location.end_line).to_a } - listed
+      loose.uniq.sort.slice_when { |prev, line| line != prev + 1 }.map { |run| [run.first, run.last] }
     end
 
     # The value each constant read in the file holds, by the read's offset,

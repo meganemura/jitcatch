@@ -539,8 +539,10 @@ id が最も小さいものだけを見るのではない。
 `exe/` か `bin/` にある拡張子のない実行ファイルで、`#!` の行に `ruby` があるものも読む。
 その中の `def`、クラス、モジュールの外のコードは `exe/tool <main>` という一つのメソッドになるので、使い方の文言の変更も出る。
 その `tests:` はそのパスを書いたテストファイルで、それを起動するテストはそのメソッドへの言及になる。
-テスト以外のほかの `.rb` ファイルのトップレベルのコード（`ruby lib/tool/run.rb` で動かすスクリプトや Rails の initializer にあるもの）はメソッドにならない。
-変更がそこに書いたときは、`methods:` のあとに `top-level code changed, not listed: lib/tool/run.rb:47-49` の行が head の行を示す（`--json` では `unlisted_code`）。
+テスト以外の `.rb` ファイルのトップレベルのコード（`ruby lib/tool/run.rb` で動かすスクリプトや Rails の initializer にあるもの）はメソッドにならない。
+変更がそこを書き換えたときは、`methods:` のあとの `top-level code changed, not listed: lib/tool/run.rb:47-49` の行が、その head の行を示す（`--json` では `unlisted_code`）。
+ブリーフに出るクラス、メソッド、定数は、トップレベルの `if defined?(Rails)` の中にあってもトップレベルのコードではない。
+トップレベルの `class_eval` のブロックの中の `def` はブリーフに出ないので、その行はトップレベルのコードになる。
 `Gemfile.lock` が変わったときは、`dependencies:` に gem ごとに `gem 旧 -> 新` を出す。
 変わった定数は `k01` で、その定数を読むだけで本体が変わっていないメソッドは `affected`（`via=k01`）になる。
 あるファイルから消えたメソッドを、head が別のファイル（テストファイルも含む）で同じ名前で定義していれば、それは `moved` になる。

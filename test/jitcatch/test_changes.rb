@@ -1063,22 +1063,32 @@ class TestChanges < Minitest::Test
   # script run by its path or a Rails initializer holds, is no method. The
   # brief names the lines the change wrote there, so a reader knows the
   # methods: list leaves part of the change out. A test file and an
-  # executable, whose top level is `exe/tool <main>`, have none.
+  # executable, whose top level is `exe/tool <main>`, have none. A class
+  # inside a top-level `unless` is listed on its own, so only the
+  # condition around it is top-level code. A def in a top-level
+  # `class_eval` block is not listed, so its lines are.
   def test_changed_top_level_code_is_named_as_not_listed
     script = "require \"open3\"\n\nclass Tool\n  def go = 1\nend\n\nwork = Open3.capture2e(\"a\")\nputs work\n"
+    guarded = "unless defined?(Guard)\n  class Guard\n    def go = 1\n  end\nend\n"
     with_repo do |repo|
       repo.write("lib/run.rb", script)
+      repo.write("lib/guard.rb", guarded)
+      repo.write("lib/unguarded.rb", guarded)
+      repo.write("lib/patch.rb", "Tool.class_eval do\n  def extra = 1\nend\n")
       repo.write("test/run_test.rb", "puts 1\n")
       repo.commit("base", date: "2026-02-11T00:00:00Z")
       repo.branch("base")
       repo.write("lib/run.rb", script.sub("\"a\"", "\"b\"").sub("def go = 1", "def go = 2"))
+      repo.write("lib/guard.rb", guarded.sub("def go = 1", "def go = 2"))
+      repo.write("lib/unguarded.rb", guarded.sub("Guard)", "Guard) || ENV[\"X\"]"))
+      repo.write("lib/patch.rb", "Tool.class_eval do\n  def extra = 2\nend\n")
       repo.write("test/run_test.rb", "puts 2\n")
       repo.commit("Change both.", date: "2026-02-12T00:00:00Z")
 
       doc = JitCatch::Changes.between(repo.dir, "base", "HEAD")
 
-      assert_equal ["Tool#go"], doc["methods"].map { |method| method["name"] }
-      assert_equal [{ "file" => "lib/run.rb", "lines" => [[7, 7]] }], doc["unlisted_code"]
+      assert_equal ["Guard#go", "Tool#go"], doc["methods"].map { |method| method["name"] }.sort
+      assert_equal [{ "file" => "lib/patch.rb", "lines" => [[2, 2]] }, { "file" => "lib/run.rb", "lines" => [[7, 7]] }, { "file" => "lib/unguarded.rb", "lines" => [[1, 1]] }], doc["unlisted_code"]
       assert_includes JitCatch::Render.context_text(doc), "\ntop-level code changed, not listed: lib/run.rb:7\n"
     end
   end
