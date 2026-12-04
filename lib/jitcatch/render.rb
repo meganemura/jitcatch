@@ -266,7 +266,7 @@ module JitCatch
           end
           lines << "    built_by: #{method["builders"].join(", ")}" unless method["builders"].to_a.empty?
           lines << "    run_by: #{method["run_by"].join(", ")} (#{method["callbacks"].join(", ")})" unless method["run_by"].to_a.empty?
-          lines << "    tests: #{format_tests(method["existing_tests"])}"
+          lines << "    tests: #{format_tests(method["existing_tests"], method["existing_tests_omitted"].to_i)}"
           unless method["entry_point_tests"].empty?
             hits = method["entry_point_tests"].map { |hit| "#{hit["file"]} via #{hit["entry_points"].join(", ")}" }
             lines << "    entry_point_tests: #{hits.join("; ")}"
@@ -306,11 +306,11 @@ module JitCatch
       omitted.positive? ? "#{text} (+#{omitted} more)" : text
     end
 
-    #: (Array[doc] tests) -> String
-    def format_tests(tests)
+    #: (Array[doc] tests, ?Integer omitted) -> String
+    def format_tests(tests, omitted = 0)
       return "(none)" if tests.empty?
 
-      tests.map { |test|
+      text = tests.map { |test|
         if test["via"] == "coverage"
           "#{test["file"]} coverage #{test["test"]}"
         elsif %w[builder callback route].include?(test["via"])
@@ -319,6 +319,7 @@ module JitCatch
           "#{test["file"]} grep"
         end
       }.join("; ")
+      omitted.positive? ? "#{text} (+#{omitted} more)" : text
     end
 
     #: (doc method) -> Array[String]

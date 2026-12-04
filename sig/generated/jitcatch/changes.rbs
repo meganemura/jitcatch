@@ -251,9 +251,18 @@ module JitCatch
     # : (Hash[String, String] test_sources, Routes routes, doc base_idx, doc head_idx) -> Hash[String, Hash[String, Array[String]]]
     def test_requests: (Hash[String, String] test_sources, Routes routes, doc base_idx, doc head_idx) -> Hash[String, Hash[String, Array[String]]]
 
-    # `owner`, when given, is a pattern the file must match too.
-    # : (Hash[String, String] test_sources, String? bare, ?Regexp? owner) -> Array[doc]
-    def grep_hits: (Hash[String, String] test_sources, String? bare, ?Regexp? owner) -> Array[doc]
+    # `owner`, when given, is a pattern the file must match too. A file that
+    # matches `named` as well comes first, so a cap that cuts the list keeps
+    # it: `scan` is also String#scan, and the one file that calls
+    # `Targets.scan` sorted after five that call `"text".scan`.
+    # : (Hash[String, String] test_sources, String? bare, ?Regexp? owner, ?Regexp? named) -> Array[doc]
+    def grep_hits: (Hash[String, String] test_sources, String? bare, ?Regexp? owner, ?Regexp? named) -> Array[doc]
+
+    # The class or module that owns the method, as a word that is not a
+    # namespace, so a file that writes `Targets.scan` or `Targets::Hit`
+    # names `Targets` and one that writes only `"text".scan` does not.
+    # : (SourceIndex::Method node) -> Regexp?
+    def owner_named: (SourceIndex::Method node) -> Regexp?
 
     # A reader or a member (`attr_reader :file`, `Data.define(:code, :line)`)
     # is most often a common word, which a grep finds in files that never
@@ -327,6 +336,7 @@ module JitCatch
     # : (Array[String] paths, Array[String] calls, String via, doc base_idx, doc head_idx) -> Array[doc]
     def call_hits: (Array[String] paths, Array[String] calls, String via, doc base_idx, doc head_idx) -> Array[doc]
 
+    # A file that makes the call comes before a word match, so a cap keeps it.
     # : (Array[doc] builds, Array[doc] greps) -> Array[doc]
     def merge_hits: (Array[doc] builds, Array[doc] greps) -> Array[doc]
 

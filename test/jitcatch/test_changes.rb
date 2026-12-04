@@ -1035,6 +1035,30 @@ class TestChanges < Minitest::Test
     end
   end
 
+  # `scan` is also String#scan, so a word grep finds files that never touch
+  # the class. When the cap cuts the list, a file that names the owner
+  # stays, and the line says how many it left out.
+  def test_a_cut_test_list_keeps_the_file_that_names_the_owner
+    with_repo do |repo|
+      repo.write("lib/targets.rb", "module Targets\n  def self.scan(root)\n    1\n  end\nend\n")
+      %w[a b c d e f].each { |name| repo.write("test/#{name}_test.rb", "\"#{name}\".scan(/x/)\n") }
+      repo.write("test/targets_test.rb", "Targets.scan(\".\")\n")
+      repo.commit("base", date: "2026-02-11T00:00:00Z")
+      repo.branch("base")
+      repo.write("lib/targets.rb", "module Targets\n  def self.scan(root)\n    2\n  end\nend\n")
+      repo.commit("Change scan.", date: "2026-02-12T00:00:00Z")
+
+      doc = JitCatch::Changes.between(repo.dir, "base", "HEAD")
+      scan = doc["methods"].find { |method| method["name"] == "Targets.scan" }
+
+      assert_equal %w[test/a_test.rb test/b_test.rb test/c_test.rb test/d_test.rb test/targets_test.rb],
+        scan["existing_tests"].map { |hit| hit["file"] }
+      assert_equal 2, scan["existing_tests_omitted"]
+      assert_includes JitCatch::Render.context_text(doc),
+        "    tests: test/a_test.rb grep; test/b_test.rb grep; test/c_test.rb grep; test/d_test.rb grep; test/targets_test.rb grep (+2 more)\n"
+    end
+  end
+
   # A test reaches a callback through the call ActiveRecord runs it from,
   # never by its name. The table of which call runs which declaration is
   # Rails's; a class outside ActiveRecord gets none.

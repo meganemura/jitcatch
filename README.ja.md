@@ -593,6 +593,9 @@ Concern の `included do`、`prepended do`、`class_methods do` ブロックの�
 その `tests:` には、そのどれかか `Owner.new` を呼ぶテストファイルが、呼んでいるもの（`spec/models/loan_spec.rb via create(:loan)`）と一緒に出る。
 テストが `initialize` をその名前で呼ぶことはないので、コンストラクタには grep の結果を出さない。
 `attr_reader` や `Data.define` のメンバー（`Targets::Hit#code`）の名前は短い語が多いので、grep の結果は、そのクラスかそれを囲む名前空間の名前（`Hit` か `Targets`）も書いたファイルに限る。
+`tests:` の行が示すファイルは5つまでである。
+選ぶ順は、呼び出しを書いたファイル（`via ...`）、メソッドのクラスかモジュールの名前も書いた grep の結果（`Targets.scan` なら `Targets`。`scan` は `String#scan` でもあるため）、残り、である。
+行末の `(+3 more)` は省いたファイルの数を示す。
 `test/fixture/depot/app/` のように、`test/` や `spec/` の下に置いたフィクスチャのプロジェクトの `app/`、`lib/`、`config/`、`db/` にあるコードはテストではないので、`tests:` に出さない。
 ファクトリーは `spec/factories` と `test/factories` から、読み込まずにソースとして読む。
 クラスはまず `class:`（定数、文字列、シンボル）から、次に親（`parent:` か、入れ子の外側のファクトリー）から、最後に名前を camelize したものから決まり、`aliases:` の別名も同じクラスを作る。

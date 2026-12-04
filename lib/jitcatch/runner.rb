@@ -1015,7 +1015,7 @@ module JitCatch
 
     #: (doc method) -> doc
     def slim_method(method)
-      method.reject { |key, _| %w[old_source new_source callsites existing_tests entry_point_tests].include?(key) }
+      method.reject { |key, _| %w[old_source new_source callsites existing_tests existing_tests_omitted entry_point_tests].include?(key) }
     end
 
     #: (doc const) -> doc

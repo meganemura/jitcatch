@@ -77,8 +77,8 @@ module JitCatch
     # : (doc method, ?Integer readers) -> String
     def self?.format_callsites: (doc method, ?Integer readers) -> String
 
-    # : (Array[doc] tests) -> String
-    def self?.format_tests: (Array[doc] tests) -> String
+    # : (Array[doc] tests, ?Integer omitted) -> String
+    def self?.format_tests: (Array[doc] tests, ?Integer omitted) -> String
 
     # : (doc method) -> Array[String]
     def self?.source_lines: (doc method) -> Array[String]

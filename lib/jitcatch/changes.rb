@@ -572,7 +572,7 @@ module JitCatch
       methods.each do |method|
         node = method["new"] || method["old"]
         method["builders"] = constructor?(node) ? builders.fetch(node.qualifier) : []
-        method["existing_tests"] = if @coverage
+        found = if @coverage
           coverage_hits(method)
         else
           # No test calls `initialize` by that name, so a file that writes
@@ -588,9 +588,12 @@ module JitCatch
           elsif controller_action?(node.qualified) && (drawn = (routes ||= app_routes(head_idx))).drawn?(node.qualified)
             route_hits(test_sources, node.qualified, requests ||= test_requests(test_sources, drawn, base_idx, head_idx))
           else
-            merge_hits(call_hits(test_sources.keys, method["run_by"], "callback", base_idx, head_idx), grep_hits(test_sources, node.bare_name, owner_pattern(node)))
+            merge_hits(call_hits(test_sources.keys, method["run_by"], "callback", base_idx, head_idx),
+              grep_hits(test_sources, node.bare_name, owner_pattern(node), owner_named(node)))
           end
         end
+        method["existing_tests"] = found.first(TEST_CAP).sort_by { |hit| [hit["file"], hit["test"].to_s] }
+        method["existing_tests_omitted"] = [found.size - TEST_CAP, 0].max
         method["entry_point_tests"] = if @coverage || !method["existing_tests"].empty?
           []
         else
@@ -633,7 +636,7 @@ module JitCatch
         next unless lines.any? { |line| line.is_a?(Integer) && line >= start_line && line <= end_line }
 
         { "file" => test["file"].to_s, "test" => test["id"].to_s, "via" => "coverage" }
-      }.sort_by { |hit| [hit["file"], hit["test"]] }.first(TEST_CAP)
+      }.sort_by { |hit| [hit["file"], hit["test"]] }
     end
 
     # A test file that sends the endpoint's verb to a path ending in its
@@ -642,7 +645,7 @@ module JitCatch
     def request_hits(test_sources, bare)
       pattern = request_pattern(bare)
       test_sources.filter_map { |file, source| { "file" => file, "via" => "grep" } if source.match?(pattern) }
-        .sort_by { |hit| hit["file"] }.first(TEST_CAP)
+        .sort_by { |hit| hit["file"] }
     end
 
     # `post "/v1/things/#{thing.id}/refresh"` for `POST /things/:id/refresh`:
@@ -749,7 +752,7 @@ module JitCatch
           calls += written.map { |call| call.sub(/[\s(]+/, " ") }.uniq
         end
         { "file" => file, "via" => "route", "calls" => calls.sort } unless calls.empty?
-      }.first(TEST_CAP)
+      }
     end
 
     # Each test file's requests, with the controller actions they reach.
@@ -761,17 +764,29 @@ module JitCatch
       }
     end
 
-    # `owner`, when given, is a pattern the file must match too.
-    #: (Hash[String, String] test_sources, String? bare, ?Regexp? owner) -> Array[doc]
-    def grep_hits(test_sources, bare, owner = nil)
+    # `owner`, when given, is a pattern the file must match too. A file that
+    # matches `named` as well comes first, so a cap that cuts the list keeps
+    # it: `scan` is also String#scan, and the one file that calls
+    # `Targets.scan` sorted after five that call `"text".scan`.
+    #: (Hash[String, String] test_sources, String? bare, ?Regexp? owner, ?Regexp? named) -> Array[doc]
+    def grep_hits(test_sources, bare, owner = nil, named = nil)
       return [] if bare.nil? || bare.length < 3
 
       pattern = /\b#{called(bare)}/
       test_sources.filter_map { |file, source|
         next unless source.match?(pattern) && (owner.nil? || source.match?(owner))
 
-        { "file" => file, "via" => "grep" }
-      }.sort_by { |hit| hit["file"] }.first(TEST_CAP)
+        [named && source.match?(named) ? 0 : 1, file]
+      }.sort.map { |_rank, file| { "file" => file, "via" => "grep" } }
+    end
+
+    # The class or module that owns the method, as a word that is not a
+    # namespace, so a file that writes `Targets.scan` or `Targets::Hit`
+    # names `Targets` and one that writes only `"text".scan` does not.
+    #: (SourceIndex::Method node) -> Regexp?
+    def owner_named(node)
+      owner = node.qualifier.split("::").last
+      owner ? /\b#{Regexp.escape(owner)}\b/ : nil
     end
 
     # A reader or a member (`attr_reader :file`, `Data.define(:code, :line)`)
@@ -933,10 +948,11 @@ module JitCatch
       }
     end
 
+    # A file that makes the call comes before a word match, so a cap keeps it.
     #: (Array[doc] builds, Array[doc] greps) -> Array[doc]
     def merge_hits(builds, greps)
       built = builds.map { |hit| hit["file"] }
-      (builds + greps.reject { |hit| built.include?(hit["file"]) }).sort_by { |hit| hit["file"] }.first(TEST_CAP)
+      builds.sort_by { |hit| hit["file"] } + greps.reject { |hit| built.include?(hit["file"]) }
     end
 
     # A method name can end in `!` or `?`, where `\b` cannot follow, and
@@ -1221,6 +1237,7 @@ module JitCatch
         "callbacks" => item["callbacks"],
         "run_by" => item["run_by"],
         "existing_tests" => item["existing_tests"],
+        "existing_tests_omitted" => item["existing_tests_omitted"],
         "entry_point_tests" => item["entry_point_tests"],
         "via_constant" => item["via_constant"],
         "forwards_to_added" => item["forwards_to_added"],
