@@ -1819,10 +1819,10 @@ module JitCatch
       end
     end
 
-    #: (String? qualifier, String? name) -> String
+    #: (String qualifier, String? name) -> String
     def join_qual(qualifier, name)
-      return qualifier.to_s if name.nil? || name.empty?
-      return name if qualifier.to_s.empty?
+      return qualifier if name.nil? || name.empty?
+      return name if qualifier.empty?
 
       "#{qualifier}::#{name}"
     end

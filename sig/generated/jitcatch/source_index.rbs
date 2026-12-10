@@ -865,8 +865,8 @@ module JitCatch
     # : (Prism::Node? node) -> String?
     def const_name: (Prism::Node? node) -> String?
 
-    # : (String? qualifier, String? name) -> String
-    def join_qual: (String? qualifier, String? name) -> String
+    # : (String qualifier, String? name) -> String
+    def join_qual: (String qualifier, String? name) -> String
 
     # : (Integer start_line, Integer end_line) -> String
     def extract_lines: (Integer start_line, Integer end_line) -> String

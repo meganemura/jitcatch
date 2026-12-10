@@ -960,10 +960,8 @@ module JitCatch
       calls.each { |src, node, stack| block.call(src, node, stack) }
     end
 
-    #: (Prism::Node? node, ?Array[Prism::Node] stack) { (Prism::Node, Array[Prism::Node]) -> void } -> void
+    #: (Prism::Node node, ?Array[Prism::Node] stack) { (Prism::Node, Array[Prism::Node]) -> void } -> void
     def each_node(node, stack = [], &block)
-      return unless node
-
       yield node, stack
       stack.push(node)
       node.compact_child_nodes.each { |child| each_node(child, stack, &block) }

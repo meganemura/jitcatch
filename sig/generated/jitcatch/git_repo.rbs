@@ -107,8 +107,8 @@ module JitCatch
     def worktree_list: () -> String
 
     # Its stdout, or a GitError with what it printed.
-    # : (*String args, ?env: Hash[String, String?]?) -> String
-    def git: (*String args, ?env: Hash[String, String?]?) -> String
+    # : (*String args) -> String
+    def git: (*String args) -> String
 
     private
 
@@ -121,16 +121,16 @@ module JitCatch
 
     # git quotes a path with non-ASCII bytes by default, and a quoted path
     # names no file in `show` and matches no hunk path.
-    # : (*String args, ?env: Hash[String, String?]?) -> [String, String, Process::Status]
-    def capture: (*String args, ?env: Hash[String, String?]?) -> [ String, String, Process::Status ]
+    # : (*String args) -> [String, String, Process::Status]
+    def capture: (*String args) -> [ String, String, Process::Status ]
 
     # From a directory inside the repository, `ls-tree` and `grep` list only
     # that directory, by paths from it, which name no file of the diff.
     # : () -> void
     def locate: () -> void
 
-    # : (String dir, *String args, ?env: Hash[String, String?]?) -> [String, String, Process::Status]
-    def capture_in: (String dir, *String args, ?env: Hash[String, String?]?) -> [ String, String, Process::Status ]
+    # : (String dir, *String args) -> [String, String, Process::Status]
+    def capture_in: (String dir, *String args) -> [ String, String, Process::Status ]
 
     # Open3 tags output with the locale's encoding, which is US-ASCII under
     # LANG=C. Paths, sources, and messages in a repository are UTF-8 bytes,

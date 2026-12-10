@@ -193,9 +193,9 @@ module JitCatch
     end
 
     # Its stdout, or a GitError with what it printed.
-    #: (*String args, ?env: Hash[String, String?]?) -> String
-    def git(*args, env: nil)
-      stdout, stderr, status = capture(*args, env: env)
+    #: (*String args) -> String
+    def git(*args)
+      stdout, stderr, status = capture(*args)
       return stdout if status.success?
 
       detail = stderr.strip
@@ -220,9 +220,9 @@ module JitCatch
 
     # git quotes a path with non-ASCII bytes by default, and a quoted path
     # names no file in `show` and matches no hunk path.
-    #: (*String args, ?env: Hash[String, String?]?) -> [String, String, Process::Status]
-    def capture(*args, env: nil)
-      capture_in(toplevel, *args, env: env)
+    #: (*String args) -> [String, String, Process::Status]
+    def capture(*args)
+      capture_in(toplevel, *args)
     end
 
     # From a directory inside the repository, `ls-tree` and `grep` list only
@@ -239,11 +239,10 @@ module JitCatch
       @toplevel = top
     end
 
-    #: (String dir, *String args, ?env: Hash[String, String?]?) -> [String, String, Process::Status]
-    def capture_in(dir, *args, env: nil)
+    #: (String dir, *String args) -> [String, String, Process::Status]
+    def capture_in(dir, *args)
       command = ["git", "--no-pager", "-c", "core.quotePath=false", "-C", dir, *args]
-      merged = ENV.to_h.merge(env || {})
-      stdout, stderr, status = Open3.capture3(merged, *command)
+      stdout, stderr, status = Open3.capture3(*command)
       [as_utf8(stdout), as_utf8(stderr), status]
     end
 

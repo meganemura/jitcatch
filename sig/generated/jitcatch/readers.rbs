@@ -347,8 +347,8 @@ module JitCatch
     # : () { (Source, Prism::CallNode, Array[Prism::Node]) -> void } -> void
     def each_call: () { (Source, Prism::CallNode, Array[Prism::Node]) -> void } -> void
 
-    # : (Prism::Node? node, ?Array[Prism::Node] stack) { (Prism::Node, Array[Prism::Node]) -> void } -> void
-    def each_node: (Prism::Node? node, ?Array[Prism::Node] stack) { (Prism::Node, Array[Prism::Node]) -> void } -> void
+    # : (Prism::Node node, ?Array[Prism::Node] stack) { (Prism::Node, Array[Prism::Node]) -> void } -> void
+    def each_node: (Prism::Node node, ?Array[Prism::Node] stack) { (Prism::Node, Array[Prism::Node]) -> void } -> void
 
     # : (Prism::CallNode node) -> Array[Prism::Node]
     def arguments: (Prism::CallNode node) -> Array[Prism::Node]
