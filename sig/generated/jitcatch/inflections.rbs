@@ -57,8 +57,9 @@ module JitCatch
     # : (String one, String many) -> void
     def irregular: (String one, String many) -> void
 
-    # : (*String words) -> Array[String]
-    def uncountable: (*String words) -> Array[String]
+    # Rails takes a list as well as words, as `inflect.uncountable %w[fish rice]`.
+    # : (*String | Array[String] words) -> Array[String]
+    def uncountable: (*String | Array[String] words) -> Array[String]
 
     # : (String word) -> String
     def acronym: (String word) -> String

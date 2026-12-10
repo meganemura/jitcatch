@@ -127,7 +127,8 @@ module JitCatch
       end
     end
 
-    #: (*String words) -> Array[String]
+    # Rails takes a list as well as words, as `inflect.uncountable %w[fish rice]`.
+    #: (*String | Array[String] words) -> Array[String]
     def uncountable(*words)
       @uncountables.concat(words.flatten)
     end
