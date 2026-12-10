@@ -33,14 +33,16 @@ else
   # Minitest prints for it (a passing test's location), each as a
   # String#dump literal and joined by tabs, then a last line once the run
   # finished. Each line is written as it comes, so a run that is killed
-  # keeps the results it reported.
+  # keeps the results it reported. Each field is dumped as bytes: the dump
+  # of a UTF-8 string writes a control character as \x and a non-ASCII one
+  # as \u, and String#undump refuses a literal that mixes the two.
   jitcatch_report = Class.new(Minitest::AbstractReporter) do
     # Framework::REPORT, resolved before a test can change the directory.
     define_method(:initialize) { @io = File.open(File.expand_path(".jitcatch-report.json"), "wb").tap { |io| io.sync = true } }
 
     #: (Minitest::Result result) -> void
     def record(result)
-      @io.write("#{[[result.class_name, result.name].join("#"), result.result_code, result.to_s].map(&:dump).join("\t")}\n")
+      @io.write("#{[[result.class_name, result.name].join("#"), result.result_code, result.to_s].map { |field| field.b.dump }.join("\t")}\n")
     end
 
     #: () -> void

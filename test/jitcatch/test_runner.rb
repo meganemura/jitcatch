@@ -234,6 +234,37 @@ class TestRunner < Minitest::Test
     end
   end
 
+  # String#dump writes a control character as \x and a non-ASCII one as \u,
+  # and String#undump refuses a literal that holds both.
+  def test_a_message_with_a_control_character_and_a_non_ascii_one_is_read
+    with_repo do |repo|
+      repo.write("lib/flag.rb", 'module Flag; def self.label = "café"; end' + "\n")
+      repo.commit("base", date: "2026-02-11T00:00:00Z")
+      repo.branch("base")
+      repo.write("lib/flag.rb", 'module Flag; def self.label = "café\u0001"; end' + "\n")
+      repo.commit("End the label with a control character.", date: "2026-02-12T00:00:00Z")
+      tests = File.join(repo.dir, "candidates")
+      write_tests(tests, {
+        "label_test.rb" => <<~'RUBY'
+          require "minitest/autorun"
+          require "flag"
+
+          class LabelTest < Minitest::Test
+            def test_label
+              assert Flag.label == "café", Flag.label
+            end
+          end
+        RUBY
+      })
+
+      doc = execute(repo, tests, reruns: 0)
+
+      row = doc["tests"].fetch(0)
+      assert_equal "reported", row["disposition"], row.inspect
+      assert_equal "café\u0001", row["head"]["message_first_line"]
+    end
+  end
+
   # A record's inspect, as RSpec's have_attributes prints it, names the
   # time it was saved, which is new on every run.
   def test_a_saved_time_in_the_message_does_not_make_a_rerun_disagree
