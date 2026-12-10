@@ -13,6 +13,12 @@ module JitCatch
 
     type lookups = [ Hash[[ String, String ], Array[SourceIndex::Method]], Hash[String, Array[SourceIndex::Method]], Hash[String, Array[SourceIndex::Method]], Hash[String, String] ]
 
+    # Constant resolution asks only whether a name is defined, of the
+    # methods by owner and of the set of defined constants alike.
+    interface _DefinedNames
+      def key?: (String) -> bool
+    end
+
     MAX_BLOB: Integer
 
     CALLSITE_CAP: Integer
@@ -32,6 +38,8 @@ module JitCatch
 
     # The classes and modules head defines, after `build`.
     attr_reader head_constants: Array[String]
+
+    @defined_constants: Hash[String, bool]?
 
     @callers_index: Hash[Array[edge], Hash[String, Array[String]]]?
 
@@ -410,8 +418,8 @@ module JitCatch
     # Ruby looks a constant up from the innermost enclosing namespace out.
     # A class header reads its superclass before it defines the class, so
     # the superclass is never the class it heads.
-    # : (String const, String qualifier, Hash[String, Array[SourceIndex::Method]] qualifiers, ?defining: String?) -> String?
-    def resolve_constant: (String const, String qualifier, Hash[String, Array[SourceIndex::Method]] qualifiers, ?defining: String?) -> String?
+    # : (String const, String qualifier, _DefinedNames qualifiers, ?defining: String?) -> String?
+    def resolve_constant: (String const, String qualifier, _DefinedNames qualifiers, ?defining: String?) -> String?
 
     # The cap keeps the nearest callers; the kept names print sorted. A
     # caller of `new` reaches `initialize` in the call it writes, so that

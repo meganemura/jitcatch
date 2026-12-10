@@ -12,6 +12,12 @@ module JitCatch
     #   type node = SourceIndex::Method | SourceIndex::Constant
     #   type edge = { "from" => String, "to" => String, "file" => String, "line" => Integer }
     #   type lookups = [Hash[[String, String], Array[SourceIndex::Method]], Hash[String, Array[SourceIndex::Method]], Hash[String, Array[SourceIndex::Method]], Hash[String, String]]
+    #
+    #   # Constant resolution asks only whether a name is defined, of the
+    #   # methods by owner and of the set of defined constants alike.
+    #   interface _DefinedNames
+    #     def key?: (String) -> bool
+    #   end
 
     MAX_BLOB = 200_000 #: Integer
     CALLSITE_CAP = 8 #: Integer
@@ -37,6 +43,7 @@ module JitCatch
     # @rbs @parsed: Hash[[String, String], SourceIndex]
     # @rbs @test_names: Hash[String, Array[String]]
     # @rbs @callers_index: Hash[Array[edge], Hash[String, Array[String]]]?
+    # @rbs @defined_constants: Hash[String, bool]?
 
     # `readers: true` adds the code that reads each changed value without
     # calling it by name, which only `context` prints.
@@ -1175,7 +1182,7 @@ module JitCatch
     # Ruby looks a constant up from the innermost enclosing namespace out.
     # A class header reads its superclass before it defines the class, so
     # the superclass is never the class it heads.
-    #: (String const, String qualifier, Hash[String, Array[SourceIndex::Method]] qualifiers, ?defining: String?) -> String?
+    #: (String const, String qualifier, _DefinedNames qualifiers, ?defining: String?) -> String?
     def resolve_constant(const, qualifier, qualifiers, defining: nil)
       parts = qualifier.split("::")
       parts.size.downto(0).map { |n| [*parts.first(n), const].join("::") }.find { |name| name != defining && qualifiers.key?(name) }
