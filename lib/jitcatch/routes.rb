@@ -183,7 +183,7 @@ module JitCatch
       member_path = plural ? "#{collection_path}/:id" : collection_path
       collection_helper = "#{scope.helper}#{plural && singular == named ? "#{named}_index" : named}"
       member_helper = "#{scope.helper}#{singular}"
-      action_of = ->(action) { action(scope.modules, controller, action) }
+      action_of = ->(action) { action(scope.modules, controller, action.to_s) }
       (plural ? PLURAL_ACTIONS : SINGULAR_ACTIONS).each do |action, verb, suffix, helper_kind|
         next if (only && !only.include?(action.to_s)) || except.include?(action.to_s)
 
