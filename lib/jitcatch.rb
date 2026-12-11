@@ -85,7 +85,7 @@ module JitCatch
 
     # A name a test creates under the temp directory is new on every run, so
     # it would make one deterministic failure look like two different ones.
-    #: (String text, String | Pathname tmpdir) -> String
+    #: (String text, String | Pathname | nil tmpdir) -> String
     def mask_temp_names(text, tmpdir)
       root = tmpdir.to_s.sub(%r{/+\z}, "")
       return text if root.empty?
