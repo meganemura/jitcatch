@@ -227,7 +227,7 @@ module JitCatch
 
     # The lines each file's hunks cover, on the base side and the head side.
     #: (Array[doc] diff) -> Hash[String, { old: Array[Integer], new: Array[Integer] }]
-    def changed_lines(diff)
+    private def changed_lines(diff)
       lines = {} #: Hash[String, { old: Array[Integer], new: Array[Integer] }]
       diff.each do |file|
         [["old_path", :old, "old"], ["new_path", :new, "new"]].each do |path_key, side, prefix|
@@ -243,7 +243,7 @@ module JitCatch
     end
 
     #: () -> Array[Value]
-    def changed_values
+    private def changed_values
       @lines.keys.select { |path| path.end_with?(".rb") }.sort.flat_map do |path|
         lines = @lines[path]
         old_values = declarations(path, @base_sources[path])
@@ -264,7 +264,7 @@ module JitCatch
     # default scopes, constants, callbacks, validations, attributes, schema
     # column defaults, and config assignments.
     #: (String path, String? source) -> Array[Value]
-    def declarations(path, source)
+    private def declarations(path, source)
       return [] unless source
 
       result = Prism.parse(source)
@@ -309,8 +309,6 @@ module JitCatch
       end
       values
     end
-
-    private :changed_lines, :changed_values, :declarations
 
     # Each rule below takes a Value and returns the Rows that read it.
 

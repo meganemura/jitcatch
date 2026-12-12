@@ -189,16 +189,16 @@ module JitCatch
 
     # The lines each file's hunks cover, on the base side and the head side.
     # : (Array[doc] diff) -> Hash[String, { old: Array[Integer], new: Array[Integer] }]
-    def changed_lines: (Array[doc] diff) -> Hash[String, { old: Array[Integer], new: Array[Integer] }]
+    private def changed_lines: (Array[doc] diff) -> Hash[String, { old: Array[Integer], new: Array[Integer] }]
 
     # : () -> Array[Value]
-    def changed_values: () -> Array[Value]
+    private def changed_values: () -> Array[Value]
 
     # The values a file declares, with no state yet: methods, scopes,
     # default scopes, constants, callbacks, validations, attributes, schema
     # column defaults, and config assignments.
     # : (String path, String? source) -> Array[Value]
-    def declarations: (String path, String? source) -> Array[Value]
+    private def declarations: (String path, String? source) -> Array[Value]
 
     # Actions that turn a param back into the model, whoever built the URL.
     # : (Value value) -> Array[Row]
