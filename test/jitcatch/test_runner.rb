@@ -2560,10 +2560,19 @@ class TestRunner < Minitest::Test
       write_tests(tests, { "a_test.rb" => candidate_source("ATest", "test_a", "assert true") })
       never = ->(waiter) { waiter.join; true }
 
-      err = assert_raises(JitCatch::EnvironmentError) do
-        JitCatch::Runner.run(repo.dir, "base", "HEAD", tests, reruns: 0, timeout: 60, setup: "sleep 30", setup_timeout: 1, finished_in_time: never)
+      # The bundle check has the same one-second budget and can time out
+      # first on a busy machine. Isolate the shell command in this run.
+      ready = Class.new(JitCatch::Runner) do
+        private
+
+        def setup_status(*) = { "bundle" => "none", "failure" => nil }
       end
-      assert_equal [["base", ["timed out after 1s"]], ["head", ["timed out after 1s"]]], err.doc["setup_failed"].map { |failure| failure.values_at("side", "stderr") }
+      err = assert_raises(JitCatch::EnvironmentError) do
+        ready.run(repo.dir, "base", "HEAD", tests, reruns: 0, timeout: 60, setup: "sleep 30", setup_timeout: 1, finished_in_time: never)
+      end
+      assert_equal "setup_command", err.doc["stage"]
+      assert_equal [["base", "sleep 30", ["timed out after 1s"]], ["head", "sleep 30", ["timed out after 1s"]]],
+        err.doc["setup_failed"].map { |failure| failure.values_at("side", "command", "stderr") }
 
       doc = JitCatch::Runner.run(repo.dir, "base", "HEAD", tests, reruns: 0, setup: "true", setup_timeout: 120, finished_in_time: never)
       assert_equal 120, doc["setup_timeout_s"]
