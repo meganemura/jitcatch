@@ -1153,8 +1153,8 @@ module JitCatch
     def record_delegates(stmt, qualifier, singleton)
       arguments = Array(stmt.arguments&.arguments) #: Array[Prism::Node]
       names = symbol_nodes(arguments)
-      options = arguments.grep(Prism::KeywordHashNode).first #: Prism::KeywordHashNode?
-      return if names.empty? || options.nil?
+      options = arguments.grep(Prism::KeywordHashNode).first
+      return if names.empty? || !options.is_a?(Prism::KeywordHashNode)
 
       pairs = symbol_pairs(options.elements).to_h { |key, pair| [key, pair.value] }
       return unless pairs.key?("to")

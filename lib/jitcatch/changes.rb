@@ -1068,7 +1068,9 @@ module JitCatch
         else
           call_target(call, by_class, by_bare, qualifiers, parents, named_owners)
         end
-        found = Array(targets) #: Array[SourceIndex::Method]
+        next unless targets
+
+        found = targets.is_a?(Array) ? targets : [targets]
         found.each do |target|
           next if target.qualified == call.enclosing
 

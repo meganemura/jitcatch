@@ -318,8 +318,8 @@ module JitCatch
     # The options a call passes by symbol, by name.
     #: (Array[Prism::Node] args) -> Hash[String, Prism::Node]
     def keyword_options(args)
-      hash = args.grep(Prism::KeywordHashNode).first #: Prism::KeywordHashNode?
-      return {} unless hash
+      hash = args.grep(Prism::KeywordHashNode).first
+      return {} unless hash.is_a?(Prism::KeywordHashNode)
 
       pairs = hash.elements.grep(Prism::AssocNode) #: Array[Prism::AssocNode]
       pairs.filter_map { |pair|

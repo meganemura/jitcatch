@@ -84,8 +84,8 @@ module JitCatch
       range = empty_tree?(base) ? head : "#{base}..#{head}"
       raw = git("log", "--reverse", "--format=%B%x1f%(trailers)%x1e", "--end-of-options", range)
       raw.split("\x1e").filter_map do |record|
-        message, trailers = record.split("\x1f", 2) #: [String, String?]
-        next if trailers.nil?
+        message, separator, trailers = record.partition("\x1f")
+        next if separator.empty?
 
         message = message.rstrip
         block = trailers.rstrip
