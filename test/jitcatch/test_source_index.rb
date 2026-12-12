@@ -470,6 +470,33 @@ class TestSourceIndex < Minitest::Test
     refute_includes index.referenced_names(""), "create(:)"
   end
 
+  def test_a_factory_string_with_invalid_bytes_cannot_name_a_symbol
+    source = 'create("\xFF"); create(:loan)'
+    names = JitCatch::SourceIndex.parse(source, file: "spec/top_spec.rb").referenced_names("")
+    assert_equal ["create(:loan)"], names.grep(/\Acreate\(/)
+    assert_nil JitCatch::SourceIndex.factory_mention("loan", :build, "\xFF")
+  end
+
+  def test_factory_mentions_keep_quoted_names_and_traits_as_symbols
+    source = <<~'RUBY'
+      create(:"loan offer", :"late fee")
+      FactoryBot.build("loan-offer", :'a"b')
+    RUBY
+    names = JitCatch::SourceIndex.parse(source, file: "spec/top_spec.rb").referenced_names("").grep(/\A(?:build|create)\(/)
+    expected = [
+      ["build", "loan-offer"], ["build", "loan-offer", 'a"b'],
+      ["create", "loan offer"], ["create", "loan offer", "late fee"]
+    ]
+    assert_equal expected, names.map { |mention|
+      result = Prism.parse(mention)
+      assert result.success?, mention
+      call = result.value.statements.body.first
+      args = call.arguments.arguments
+      args.each { |arg| assert_instance_of Prism::SymbolNode, arg, mention }
+      [call.name.to_s, *args.map(&:unescaped)]
+    }.sort
+  end
+
   def test_a_factory_call_names_its_factory
     source = <<~'RUBY'
       RSpec.describe Loan do

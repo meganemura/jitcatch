@@ -376,10 +376,12 @@ module JitCatch
     # does not, and `create(:loan, :cosigned)` with a trait.
     #: (String? name, String | Symbol call, ?String? trait) -> String?
     def self.factory_mention(name, call, trait = nil)
-      return nil if !name || name.empty?
+      return nil if !name || name.empty? || !name.valid_encoding?
+      return nil if trait && !trait.valid_encoding?
 
       verb = SAVING_FACTORY_CALLS.include?(call.to_s) ? "create" : "build"
-      trait ? "#{verb}(:#{name}, :#{trait})" : "#{verb}(:#{name})"
+      factory = name.to_sym.inspect
+      trait ? "#{verb}(#{factory}, #{trait.to_sym.inspect})" : "#{verb}(#{factory})"
     end
 
     #: (String name) -> bool

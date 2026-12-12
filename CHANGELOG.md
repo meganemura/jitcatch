@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- `context` quotes factory and trait names when Ruby requires it. A call like `create(:"loan offer", :"late-fee")` keeps both symbols intact.
+
 - RSpec failure frames now use the same path normalization as the message, applied once even to quoted frames.
 - `context` lists only complete database pairs in schema warnings, skips unnamed factory calls and explains a factory's empty class name.
 - `context` names the controller for a parameter lookup in a callback outside an action. It skips dynamic attribute and scope names, and only matches URL and JSON readers to methods on a known model.
