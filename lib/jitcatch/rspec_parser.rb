@@ -111,7 +111,7 @@ module JitCatch
 
     #: (Array[String] backtrace) -> Array[doc]
     def frames(backtrace)
-      Failure.frames_in(Array(backtrace).map { |line| @normalizer.call(line.to_s) })
+      Failure.frames_in(backtrace)
         .reject { |frame| frame["file"].match?(OWN_FRAME) }
     end
 

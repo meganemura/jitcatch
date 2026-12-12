@@ -368,14 +368,16 @@ module JitCatch
     #: (String? qualifier, String bare, bool singleton) -> String
     def self.qualify(qualifier, bare, singleton)
       sep = singleton ? "." : "#"
-      qualifier.to_s.empty? ? "#{sep}#{bare}" : "#{qualifier}#{sep}#{bare}"
+      (qualifier || "") + sep + bare
     end
 
     # How a test that builds an object from the factory `name` mentions it:
     # `create(:loan)` when the call saves the record, `build(:loan)` when it
     # does not, and `create(:loan, :cosigned)` with a trait.
-    #: (String? name, String | Symbol call, ?String? trait) -> String
+    #: (String? name, String | Symbol call, ?String? trait) -> String?
     def self.factory_mention(name, call, trait = nil)
+      return nil if !name || name.empty?
+
       verb = SAVING_FACTORY_CALLS.include?(call.to_s) ? "create" : "build"
       trait ? "#{verb}(:#{name}, :#{trait})" : "#{verb}(:#{name})"
     end
@@ -1712,7 +1714,7 @@ module JitCatch
     def factory_names(enclosings)
       enclosings.flat_map { |name| @factory_calls.fetch(name, []) }
         .flat_map { |call, factory, traits|
-          @defined.key?(call) ? [] : [nil, *traits].map { |trait| self.class.factory_mention(factory, call, trait) }
+          @defined.key?(call) ? [] : [nil, *traits].filter_map { |trait| self.class.factory_mention(factory, call, trait) }
         }
     end
 

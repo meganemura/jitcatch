@@ -591,7 +591,9 @@ class TestChanges < Minitest::Test
         "#{changed} spec/rails_helper.rb does not call `ActiveRecord::Migration.maintain_test_schema!`, so no candidate loads either schema: " \
         "pass `--setup 'bin/rails db:create db:schema:load'` to `jitcatch run` to load each side's schema into its own test database before the candidates run."
       ], JitCatch::Changes.between(repo.dir, "HEAD~1", "HEAD")["warnings"]
-      assert_includes JitCatch::Changes.between(repo.dir, "HEAD~1", "HEAD", databases: %w[app_test_1 app_test_2])["warnings"].first,
+      incomplete = JitCatch::Changes.between(repo.dir, "HEAD~1", "HEAD", databases: ["", "head_db", "lone"])["warnings"]
+      assert_equal JitCatch::Changes.between(repo.dir, "HEAD~1", "HEAD")["warnings"], incomplete
+      assert_includes JitCatch::Changes.between(repo.dir, "HEAD~1", "HEAD", databases: %w[app_test_1 app_test_2 lone])["warnings"].first,
         "load each side's schema into its own test database (base app_test_1, head app_test_2) before the candidates run."
       assert_equal ["#{changed} `--setup` ran `bin/rails db:prepare` in each checkout before the candidates."],
         JitCatch::Changes.between(repo.dir, "HEAD~1", "HEAD", setup: "bin/rails db:prepare")["warnings"]
@@ -986,6 +988,7 @@ class TestChanges < Minitest::Test
             initialize_with { {} }
           end
           factory :pair, class: "OpenStruct"
+          factory :blank, class: ""
         end
       RUBY
       repo.write("spec/models/loan_spec.rb", "loan = create(:loan)\nexpect(loan.approved_by).to eq(\"nobody\")\n")
@@ -1009,7 +1012,8 @@ class TestChanges < Minitest::Test
       assert_equal [
         { "file" => "spec/factories/loans.rb", "line" => 10, "name" => "mystery", "reason" => "class: is not a constant, a string, or a symbol" },
         { "file" => "spec/factories/loans.rb", "line" => 11, "name" => "api_key", "reason" => "it builds ApiKey, which no file here defines" },
-        { "file" => "spec/factories/loans.rb", "line" => 12, "name" => "orphan", "reason" => "its parent :nothing is not a factory read here" }
+        { "file" => "spec/factories/loans.rb", "line" => 12, "name" => "orphan", "reason" => "its parent :nothing is not a factory read here" },
+        { "file" => "spec/factories/loans.rb", "line" => 18, "name" => "blank", "reason" => "it names no class" }
       ], doc["factories_skipped"]
 
       text = JitCatch::Render.context_text(doc)

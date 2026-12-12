@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- RSpec failure frames now use the same path normalization as the message, applied once even to quoted frames.
+- `context` lists only complete database pairs in schema warnings, skips unnamed factory calls and explains a factory's empty class name.
+- `context` names the controller for a parameter lookup in a callback outside an action. It skips dynamic attribute and scope names, and only matches URL and JSON readers to methods on a known model.
+
 - `context` reports a Git error if a requested blob is missing or truncated. An empty blob still reads as an empty file.
 - Route analysis skips missing controller or action names and inflection calls with the wrong arguments. Punctuation in irregular forms is matched literally.
 - `Text.cap_lines` keeps the original lines when the requested head and tail cover the whole text, even with a smaller custom limit.

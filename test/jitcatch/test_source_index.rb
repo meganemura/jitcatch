@@ -462,6 +462,14 @@ class TestSourceIndex < Minitest::Test
   # the record and `build(:loan)` when it does not. One the file defines
   # itself, an argument that is not a symbol, and `attributes_for`, which
   # builds no object, name none.
+  def test_a_factory_call_requires_a_name
+    assert_equal "#run", JitCatch::SourceIndex.qualify(nil, "run", false)
+    assert_equal ".run", JitCatch::SourceIndex.qualify("", "run", true)
+    assert_nil JitCatch::SourceIndex.factory_mention(nil, :create, "approved")
+    index = JitCatch::SourceIndex.parse('create("")', file: "spec/top_spec.rb")
+    refute_includes index.referenced_names(""), "create(:)"
+  end
+
   def test_a_factory_call_names_its_factory
     source = <<~'RUBY'
       RSpec.describe Loan do

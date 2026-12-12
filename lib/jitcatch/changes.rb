@@ -172,7 +172,9 @@ module JitCatch
       helpers = TEST_HELPERS.map { |path| "#{prefix}#{path}" }.select { |path| @git.show(head, path) }
       return [warning] if helpers.empty? || helpers.any? { |path| @git.show(head, path).to_s.include?("maintain_test_schema!") }
 
-      databases = @databases.each_slice(2).map { |base, head_db| "base #{base}, head #{head_db}" }
+      databases = @databases.each_slice(2).filter_map do |base, head_db|
+        "base #{base}, head #{head_db}" if base && !base.empty? && head_db && !head_db.empty?
+      end
       into = databases.empty? ? "its own test database" : "its own test database (#{databases.join("; ")})"
       ["#{warning} #{helpers.join(" and ")} #{helpers.one? ? "does" : "do"} not call `ActiveRecord::Migration.maintain_test_schema!`, so no candidate loads either schema: " \
        "pass `--setup 'bin/rails db:create db:schema:load'` to `jitcatch run` to load each side's schema into #{into} before the candidates run."]
@@ -843,10 +845,14 @@ module JitCatch
     def factories_of(idx)
       defined = lookups(idx)[2]
       Factories.read(idx["sources"].select { |path, _source| Factories.file?(path) }).filter_map do |factory|
-        next factory if factory.reason || defined.key?(factory.class_name)
-        next if RUBY_VALUE_CLASSES.include?(factory.class_name.to_s.delete_prefix("::"))
+        next factory if factory.reason
 
-        factory.with(reason: "it builds #{factory.class_name}, which no file here defines")
+        class_name = factory.class_name
+        next factory.with(reason: "it names no class") if !class_name || class_name.empty?
+        next factory if defined.key?(class_name)
+        next if RUBY_VALUE_CLASSES.include?(class_name.delete_prefix("::"))
+
+        factory.with(reason: "it builds #{class_name}, which no file here defines")
       end
     end
 
@@ -871,7 +877,7 @@ module JitCatch
       factories.reject(&:reason).flat_map do |factory|
         traits = factory.trait_builds.select { |_trait, classes| classes.include?(qualifier) }.keys #: Array[String?]
         traits.unshift(nil) if factory.class_name == qualifier || factory.builds.include?(qualifier)
-        traits.product(%w[build create]).map { |trait, call| SourceIndex.factory_mention(factory.name, call, trait) }
+        traits.product(%w[build create]).filter_map { |trait, call| SourceIndex.factory_mention(factory.name, call, trait) }
       end
     end
 

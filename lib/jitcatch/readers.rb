@@ -278,6 +278,8 @@ module JitCatch
         owner = enclosing_class(stack)
         scope = nesting(stack).last
         declare = lambda do |kind, of, name, declared = node|
+          next unless name
+
           values << Value.new(kind: kind, owner: of, scope: of == owner ? scope : of, name: name, file: path,
             line: node.location.start_line, last_line: node.location.end_line, state: nil, node: declared)
         end
@@ -327,13 +329,14 @@ module JitCatch
           user = stack.reverse.find { |up| up.is_a?(Prism::CallNode) && %i[find find_by find_by! where].include?(up.name) } #: Prism::CallNode?
           next unless user && key
 
-          on_model = user.receiver&.slice == value.owner
+          on_model = user.receiver&.slice == owner
           next unless key == "#{one}_id" || (on_model && key == "id")
 
           action = enclosing_def(stack)
           controller = src.path.delete_prefix("app/controllers/").delete_suffix(".rb").split("/").map { |part| @inflections.camelize(part) }.join("::")
-          rows << row(value, src, node, :param_lookup, "#{user.slice[0, 60]} in #{action} turns params[:#{key}] back into a #{value.owner} by id",
-            action: "#{controller}##{action}")
+          target = action ? "#{controller}##{action}" : "an action on #{controller}"
+          rows << row(value, src, node, :param_lookup, "#{user.slice[0, 60]} in #{action || controller} turns params[:#{key}] back into a #{owner} by id",
+            action: target)
         end
       end
       rows
@@ -341,6 +344,7 @@ module JitCatch
 
     #: (Value value) -> Array[Row]
     def route_rows(value)
+      owner = value.owner or return []
       rows = [] #: Array[Row]
       returns = param_source(value)
       each_call do |src, node, _|
@@ -353,15 +357,18 @@ module JitCatch
         pairs += keywords(args).to_a
         pairs.each do |key, arg|
           model, = model_of(arg)
-          next unless key && model == value.owner
+          next unless key && model == owner
 
           found = action_def(route.action)
           lookup = found ? param_lookups(found[1], key) : [] #: Array[[Integer, String, String]]
-          action_file = found&.first&.path
           by_id = lookup.select { |_, by, _| by == "id" || by.end_with?("_id") }
           mismatch = !id_param?(returns) && by_id.any?
-          detail = lookup.map { |line, by, text| "#{route.action} reads params[:#{key}] by #{by} (#{text}, #{action_file}:#{line})" }.join("; ")
-          why = "#{arg.slice} goes through #{value.owner}#to_param (now `#{returns}`) into params[:#{key}]; " +
+          detail = ""
+          if found
+            action_file = found.first.path
+            detail = lookup.map { |line, by, text| "#{route.action} reads params[:#{key}] by #{by} (#{text}, #{action_file}:#{line})" }.join("; ")
+          end
+          why = "#{arg.slice} goes through #{owner}#to_param (now `#{returns}`) into params[:#{key}]; " +
             (detail.empty? ? "#{route.action} does not read it in its own body" : detail)
           rows << row(value, src, node, mismatch ? :route_param_mismatch : :route_param, why, helper: node.slice[0, 60], action: route.action,
             group: "#{route.action} #{key}")
@@ -372,6 +379,7 @@ module JitCatch
 
     #: (Value value) -> Array[Row]
     def polymorphic_rows(value)
+      owner = value.owner or return []
       rows = [] #: Array[Row]
       each_call do |src, node, _|
         args = arguments(node)
@@ -387,12 +395,12 @@ module JitCatch
           next if arg.is_a?(Prism::KeywordHashNode)
 
           model, = model_of(arg)
-          next unless model == value.owner
+          next unless model == owner
 
           if json.equal?(arg)
-            rows << row(value, src, node, :json_render, "render json: #{arg.slice} serializes it through #{value.owner}#as_json")
+            rows << row(value, src, node, :json_render, "render json: #{arg.slice} serializes it through #{owner}#as_json")
           elsif value.name == "model_name" || value.name == "to_param"
-            rows << row(value, src, node, :polymorphic_route, "#{node.name} #{arg.slice} builds a URL or partial path from #{value.owner}##{value.name}", call: node.name)
+            rows << row(value, src, node, :polymorphic_route, "#{node.name} #{arg.slice} builds a URL or partial path from #{owner}##{value.name}", call: node.name)
           end
         end
       end
@@ -401,6 +409,7 @@ module JitCatch
 
     #: (Value value) -> Array[Row]
     def to_s_rows(value)
+      owner = value.owner or return []
       rows = [] #: Array[Row]
       @sources.each do |src|
         each_node(src.tree) do |node, _|
@@ -412,13 +421,13 @@ module JitCatch
           next unless arg
 
           model, many = model_of(arg)
-          next unless model == value.owner && many == :one
+          next unless model == owner && many == :one
 
           via = if node.is_a?(Prism::EmbeddedStatementsNode) then "interpolates"
           elsif node.is_a?(Prism::CallNode) && node.name == Template::OUTPUT then "prints"
           else "uses as link text"
           end
-          rows << row(value, src, node, :to_s_output, "#{via} #{arg.slice}, which calls #{value.owner}#to_s")
+          rows << row(value, src, node, :to_s_output, "#{via} #{arg.slice}, which calls #{owner}#to_s")
         end
       end
       rows
@@ -426,12 +435,13 @@ module JitCatch
 
     #: (Value value) -> Array[Row]
     def json_rows(value)
+      owner = value.owner or return []
       rows = polymorphic_rows(value).select { |found| found.mechanism == :json_render }
       each_call do |src, node, _|
         next unless %i[to_json as_json].include?(node.name) && node.receiver
 
         model, = model_of(node.receiver)
-        rows << row(value, src, node, :json_render, "#{node.slice[0, 50]} serializes it through #{value.owner}#as_json") if model == value.owner
+        rows << row(value, src, node, :json_render, "#{node.slice[0, 50]} serializes it through #{owner}#as_json") if model == owner
       end
       rows
     end
@@ -483,7 +493,7 @@ module JitCatch
     #: (Value value) -> Array[Row]
     def attribute_rows(value)
       attr = value.name
-      owner = value.owner #: String
+      owner = value.owner or return []
       model_src = @sources.find { |src| src.path == "app/models/#{underscore_path(owner)}.rb" }
       return [] unless model_src
 
@@ -508,7 +518,8 @@ module JitCatch
           hit = target.include?(attr) || target.filter_map { |name| defs[name] }.any? { |method| reads.(method) }
           rows << row(value, model_src, node, :validation_reads, "#{node.slice[0, 60]} checks #{attr}") if hit
         elsif node.name == :scope && reads.(node)
-          rows << row(value, model_src, node, :scope_call, "scope #{literal_name(args.first)} filters on #{attr}", name: literal_name(args.first))
+          scope = literal_name(args.first) or next
+          rows << row(value, model_src, node, :scope_call, "scope #{scope} filters on #{attr}", name: scope)
         end
       end
       defs.each_value do |method|

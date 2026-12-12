@@ -25,6 +25,17 @@ class TestRSpecParser < Minitest::Test
     )
   end
 
+  def test_normalizes_each_frame_once
+    error = {
+      "class" => "TypeError", "message" => "error with backtrace:\n  # ./lib/quoted.rb:2:in 'run'",
+      "backtrace" => [nil, 3, "./lib/a.rb:1:in 'run'"]
+    }
+    json = report([example("1", "fails", "failed", 1, exception: error), example("2", "empty", "failed", 2)])
+    tests = JitCatch::RSpecParser.parse(json, "", "", normalizer: ->(text) { text.gsub("lib/", "lib/x/") })["tests"]
+    assert_equal %w[lib/x/a.rb lib/x/quoted.rb], tests["fails"]["backtrace"].map { |frame| frame["file"] }
+    assert_empty tests["empty"]["backtrace"]
+  end
+
   def test_reads_each_example_with_its_line_status_and_failure
     examples = [
       example("1:1", "Calc#add sums", "passed", 5),

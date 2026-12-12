@@ -91,6 +91,50 @@ class TestReaders < Minitest::Test
     doc["readers"]["rows"].select { |row| row["value"] == value }.map { |row| [row["mechanism"], "#{row["file"]}:#{row["line"]}"] }
   end
 
+  def test_a_controller_callback_has_no_named_action
+    readers_after(lambda { |repo|
+      repo.write("app/models/branch.rb", BRANCH.sub("  def to_s", "  def to_param\n    code\n  end\n\n  def to_s"))
+      repo.write("app/controllers/closures_controller.rb", <<~RUBY)
+        class ClosuresController < ApplicationController
+          before_action { Branch.find(params[:branch_id]) }
+        end
+      RUBY
+    }) do |doc|
+      readers = doc["readers"]["rows"]
+      lookup = readers.find { |row| row["mechanism"] == "param_lookup" && row["file"].end_with?("closures_controller.rb") }
+      assert_includes lookup["why"], "in ClosuresController turns"
+      assert_includes lookup["test"], "Request an action on ClosuresController with"
+      route = readers.find { |row| row["mechanism"] == "route_param" && row["file"] == "app/views/branches/show.html.erb" }
+      assert_includes route["why"], "ClosuresController#index does not read it in its own body"
+    end
+  end
+
+  def test_unknown_receivers_do_not_match_methods_outside_a_model
+    readers_after(lambda { |repo|
+      repo.write("lib/slug.rb", "def as_json; {}; end\ndef to_param; 42; end\n")
+      repo.write("app/views/branches/missing.html.erb", "<%= link_to :a, unknown %>\n<%= unknown.to_json %>\n")
+    }) do |doc|
+      assert_empty rows(doc, "#as_json")
+      assert_empty rows(doc, "#to_param")
+    end
+  end
+
+  def test_a_dynamic_attribute_or_scope_leaves_the_literal_names_readable
+    readers_after(lambda { |repo|
+      repo.write("app/models/fine.rb", <<~RUBY)
+        class Fine < ApplicationRecord
+          attribute dynamic, default: 0
+          attribute :fee, default: 1
+          scope dynamic, -> { where(fee: 1) }
+          scope :free, -> { where(fee: 0) }
+        end
+      RUBY
+    }) do |doc|
+      assert_equal [["scope_call", "app/models/fine.rb:5"]], rows(doc, "Fine.fee default")
+      assert_equal ["Fine.fee default", "Fine.free"], doc["readers"]["values"].map { |value| value["value"] }.sort
+    end
+  end
+
   def test_a_to_param_that_is_not_the_id_flags_the_url_a_lookup_by_id_reads
     readers_after(->(repo) { repo.write("app/models/branch.rb", BRANCH.sub("  def to_s", "  def to_param\n    code\n  end\n\n  def to_s")) }) do |doc|
       row = doc["readers"]["rows"].find { |found| found["file"] == "app/views/branches/show.html.erb" && found["line"] == 2 }
@@ -111,9 +155,12 @@ class TestReaders < Minitest::Test
 
   # A `to_param` outside any class names no model, so no action looks it up.
   def test_a_to_param_outside_a_class_has_no_param_lookup
-    readers_after(->(repo) { repo.write("lib/slug.rb", "def to_param\n  code\nend\n") }) do |doc|
+    readers_after(lambda { |repo|
+      repo.write("lib/slug.rb", "def to_param\n  code\nend\n")
+      repo.write("app/views/branches/missing.html.erb", "<%= branch_closures_path(unknown) %>\n")
+    }) do |doc|
       assert_equal ["#to_param"], doc["readers"]["values"].map { |value| value["value"] }
-      assert_equal [], rows(doc, "#to_param").select { |mechanism, _| mechanism == "param_lookup" }
+      assert_equal [], rows(doc, "#to_param").select { |mechanism, _| mechanism.start_with?("param_lookup", "route_param") }
     end
   end
 

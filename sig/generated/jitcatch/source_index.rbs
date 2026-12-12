@@ -410,8 +410,8 @@ module JitCatch
     # How a test that builds an object from the factory `name` mentions it:
     # `create(:loan)` when the call saves the record, `build(:loan)` when it
     # does not, and `create(:loan, :cosigned)` with a trait.
-    # : (String? name, String | Symbol call, ?String? trait) -> String
-    def self.factory_mention: (String? name, String | Symbol call, ?String? trait) -> String
+    # : (String? name, String | Symbol call, ?String? trait) -> String?
+    def self.factory_mention: (String? name, String | Symbol call, ?String? trait) -> String?
 
     # : (String name) -> bool
     def self.unsaved_mention?: (String name) -> bool
