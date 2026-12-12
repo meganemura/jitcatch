@@ -72,6 +72,8 @@ jobs:
       # intent-to-add makes a new file that nobody committed show in the diff too.
       - name: Check that the committed signatures are current
         run: git add --intent-to-add sig && git diff --exit-code sig
+      - name: Validate the signatures without development stubs
+        run: bundle exec rbs -I sig -r prism -r pathname validate
       - name: Check lib/ with Steep
         run: |
           # Steep logs FATAL or ERROR and skips the rest of a method when it

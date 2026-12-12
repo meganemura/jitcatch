@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- The gem's RBS manifest loads the signatures it references from `prism`, `pathname`.
+
 - The shipped RBS now marks `Readers#changed_lines`, `#changed_values`, and `#declarations` private, as they are in Ruby.
 - `run` no longer stops with `RuntimeError: hex escape and Unicode escape are mixed` when a Minitest candidate's name or failure message holds both a control character and a non-ASCII character, as a label `"café\u0001"`. The row reads the message as the test printed it.
 - `context` names the lines a change wrote in the top-level code of a `.rb` file outside the tests, which no method lists: `top-level code changed, not listed: lib/tool/run.rb:47-49` after `methods:`, and `unlisted_code` in `--json`. Before, a change to the setup a script runs at its top level showed only under `files:`.
