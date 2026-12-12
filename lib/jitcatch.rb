@@ -66,11 +66,10 @@ module JitCatch
       return nil if text.nil?
       parts = text.split("\n", -1)
       parts.pop if parts.last&.empty?
-      return parts.join("\n") if parts.size <= limit
+      raise ArgumentError, "line counts must be nonnegative" if head.negative? || tail.negative?
+      return parts.join("\n") if parts.size <= limit || parts.size <= head + tail
 
-      first = parts[0, head] #: Array[String]
-      last = parts[-tail, tail] #: Array[String]
-      (first + ["# ..."] + last).join("\n")
+      (parts.first(head) + ["# ..."] + parts.last(tail)).join("\n")
     end
 
     #: (String? text) -> String?

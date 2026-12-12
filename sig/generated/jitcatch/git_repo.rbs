@@ -11,9 +11,7 @@ module JitCatch
 
     @empty_tree: String?
 
-    @toplevel: String?
-
-    @prefix: String?
+    @location: [ String, String ]?
 
     # : (String path) -> void
     def initialize: (String path) -> void
@@ -112,6 +110,11 @@ module JitCatch
 
     private
 
+    # A missing object is a successful cat-file command with no blob body.
+    # Check each byte count and the separator before decoding the body.
+    # : (String stdout, Integer count) -> Hash[String, String]
+    def parse_blobs: (String stdout, Integer count) -> Hash[String, String]
+
     # A ref that names no commit is no root, so the caller reports its own ref.
     # : (String ref) -> bool
     def root_commit?: (String ref) -> bool
@@ -126,8 +129,8 @@ module JitCatch
 
     # From a directory inside the repository, `ls-tree` and `grep` list only
     # that directory, by paths from it, which name no file of the diff.
-    # : () -> void
-    def locate: () -> void
+    # : () -> [String, String]
+    def locate: () -> [ String, String ]
 
     # : (String dir, *String args) -> [String, String, Process::Status]
     def capture_in: (String dir, *String args) -> [ String, String, Process::Status ]

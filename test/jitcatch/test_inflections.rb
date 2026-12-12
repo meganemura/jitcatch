@@ -57,4 +57,44 @@ class TestInflections < Minitest::Test
     assert_equal %w[closures_controller api_keys_controller order_item html_parser book2_shelf v2_api],
       %w[ClosuresController APIKeysController OrderItem HTMLParser Book2Shelf V2Api].map { |word| inflections.underscore(word) }
   end
+
+  def test_empty_irregular_forms_leave_other_rules_alone_and_one_letter_forms_work
+    inflections = JitCatch::Inflections.read(<<~RUBY)
+      inflect.uncountable "widget"
+      inflect.irregular "widget", ""
+      inflect.irregular "", "widget"
+      inflect.irregular "x", "y"
+    RUBY
+    assert_equal "widget", inflections.pluralize("widget")
+    assert_equal "widget", inflections.singularize("widget")
+    assert_equal "y", inflections.pluralize("x")
+    assert_equal "X", inflections.singularize("Y")
+  end
+
+  def test_a_one_character_irregular_form_is_a_literal
+    inflections = JitCatch::Inflections.read('inflect.irregular "+", "."')
+    assert_equal ".", inflections.pluralize("+")
+    assert_equal "+", inflections.singularize(".")
+    assert_equal "chairs", inflections.pluralize("chair")
+  end
+
+  def test_only_calls_that_match_the_rule_are_applied
+    inflections = JitCatch::Inflections.read(<<~RUBY)
+      inflect.irregular "ox"
+      inflect.irregular /ox/, "oxen"
+      inflect.irregular "ox", %w[oxen]
+      inflect.acronym %w[OX]
+      inflect.plural "ox"
+      inflect.singular ["oxen"], "ox"
+      inflect.uncountable /ox/
+      inflect.uncountable "widget", [/fish/]
+      inflect.irregular "cactus", "cacti"
+      inflect.acronym "API"
+    RUBY
+    assert_equal "oxen", inflections.pluralize("ox")
+    assert_equal "ox", inflections.singularize("oxen")
+    assert_equal "widgets", inflections.pluralize("widget")
+    assert_equal "cacti", inflections.pluralize("cactus")
+    assert_equal "API", inflections.camelize("api")
+  end
 end

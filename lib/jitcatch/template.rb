@@ -15,12 +15,11 @@ module JitCatch
     def as_ruby(text)
       out = +""
       pos = 0
-      text.scan(/<%(=|-|#)?(.*?)-?%>/m) do
-        match = Regexp.last_match #: MatchData
-        before = text[pos...match.begin(0)] #: String
+      while (match = /<%(=|-|#)?(.*?)-?%>/m.match(text, pos))
+        before = text[pos...match.begin(0)] or raise Error, "invalid ERB tag range"
         out << ("\n" * before.count("\n"))
         kind = match[1]
-        code = match[2] #: String
+        code = match[2]
         if kind == "#"
           out << ("\n" * code.count("\n"))
         elsif kind == "="

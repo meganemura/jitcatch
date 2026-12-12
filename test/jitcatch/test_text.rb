@@ -45,4 +45,16 @@ class TestText < Minitest::Test
     assert_equal "   (none)", Text.indent("", 3)
     assert_equal "  a\n  \n  b", Text.indent("a\n\nb", 2)
   end
+
+  def test_cap_lines_does_not_repeat_overlapping_ranges_or_mark_a_gap_that_is_not_there
+    source = "a\nb\nc\n"
+    assert_equal source.chomp, Text.cap_lines(source, limit: 1)
+    assert_equal source.chomp, Text.cap_lines(source, limit: 2, head: 2, tail: 2)
+    assert_equal source.chomp, Text.cap_lines(source, limit: 2, head: 1, tail: 2)
+    assert_equal "# ...\nc", Text.cap_lines(source, limit: 2, head: 0, tail: 1)
+    assert_equal "a\n# ...", Text.cap_lines(source, limit: 2, head: 1, tail: 0)
+    assert_equal "# ...", Text.cap_lines(source, limit: 1, head: 0, tail: 0)
+    assert_raises(ArgumentError) { Text.cap_lines(source, limit: 2, head: -1) }
+    assert_raises(ArgumentError) { Text.cap_lines(source, limit: 2, tail: -1) }
+  end
 end

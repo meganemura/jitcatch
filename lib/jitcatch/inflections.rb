@@ -104,26 +104,30 @@ module JitCatch
 
     #: (String one, String many) -> void
     def irregular(one, many)
+      first = one[0]
+      many_first = many[0]
+      return unless first && many_first
+
       @uncountables.delete(one)
       @uncountables.delete(many)
-      first = one[0] #: String
-      rest = one[1..] #: String
-      many_first = many[0] #: String
-      many_rest = many[1..] #: String
-      if first.upcase == many_first.upcase
-        plural(/(#{first})#{rest}$/i, "\\1#{many_rest}")
-        plural(/(#{many_first})#{many_rest}$/i, "\\1#{many_rest}")
-        singular(/(#{first})#{rest}$/i, "\\1#{rest}")
-        singular(/(#{many_first})#{many_rest}$/i, "\\1#{rest}")
-      else
-        plural(/#{first.upcase}(?i)#{rest}$/, many_first.upcase + many_rest)
-        plural(/#{first.downcase}(?i)#{rest}$/, many_first.downcase + many_rest)
-        plural(/#{many_first.upcase}(?i)#{many_rest}$/, many_first.upcase + many_rest)
-        plural(/#{many_first.downcase}(?i)#{many_rest}$/, many_first.downcase + many_rest)
-        singular(/#{first.upcase}(?i)#{rest}$/, first.upcase + rest)
-        singular(/#{first.downcase}(?i)#{rest}$/, first.downcase + rest)
-        singular(/#{many_first.upcase}(?i)#{many_rest}$/, first.upcase + rest)
-        singular(/#{many_first.downcase}(?i)#{many_rest}$/, first.downcase + rest)
+      rest = one.delete_prefix(first)
+      many_rest = many.delete_prefix(many_first)
+      # An irregular form is a word, even when it contains regexp syntax.
+      forms = [[first, rest], [many_first, many_rest]] #: Array[[String, String]]
+      forms.each do |initial, suffix|
+        ending = Regexp.escape(suffix)
+        if first.upcase == many_first.upcase
+          rule = /(#{Regexp.escape(initial)})#{ending}$/i
+          plural(rule, "\\1#{many_rest}")
+          singular(rule, "\\1#{rest}")
+        else
+          upper = /#{Regexp.escape(initial.upcase)}(?i)#{ending}$/
+          lower = /#{Regexp.escape(initial.downcase)}(?i)#{ending}$/
+          plural(upper, many_first.upcase + many_rest)
+          plural(lower, many_first.downcase + many_rest)
+          singular(upper, first.upcase + rest)
+          singular(lower, first.downcase + rest)
+        end
       end
     end
 
@@ -145,7 +149,22 @@ module JitCatch
       return unless node.is_a?(Prism::CallNode) && READ.include?(node.name) && node.receiver
 
       args = Array(node.arguments&.arguments).map { |arg| literal(arg) }
-      public_send(node.name, *args) unless args.empty? || args.include?(nil)
+      # Other receivers can use the same names for unrelated calls. A
+      # literal argument alone does not make the call an inflection rule.
+      first, second = args
+      case node.name
+      when :irregular
+        irregular(first, second) if args.size == 2 && first.is_a?(String) && second.is_a?(String)
+      when :plural, :singular
+        return unless args.size == 2 && (first.is_a?(String) || first.is_a?(Regexp)) && second.is_a?(String)
+
+        node.name == :plural ? plural(first, second) : singular(first, second)
+      when :acronym
+        acronym(first) if args.size == 1 && first.is_a?(String)
+      when :uncountable
+        words = args.flatten
+        uncountable(*words) if words.all?(String)
+      end
     end
 
     READ = %i[plural singular irregular uncountable acronym].freeze #: Array[Symbol]

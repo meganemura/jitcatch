@@ -178,6 +178,8 @@ module JitCatch
       named = string_of(options["as"]) || name
       singular = plural ? @inflections.singularize(named) : named
       controller = string_of(options["controller"]) || (plural ? name : @inflections.pluralize(name))
+      return unless controller.match?(%r{[^/]})
+
       scope = scope.with(modules: modules_of(scope, options))
       collection_path = "#{scope.path}/#{segment}"
       member_path = plural ? "#{collection_path}/:id" : collection_path
@@ -283,7 +285,7 @@ module JitCatch
     #: (String verb, String path, String? helper, String? target, Scope scope) -> void
     def add(verb, path, helper, target, scope)
       controller, action = target.to_s.split("#", 2)
-      return unless controller && action
+      return unless controller && controller.match?(%r{[^/]}) && action && !action.empty?
 
       @routes << Route.new(verb: verb, path: path, helper: helper, action: action(scope.modules, controller, action))
     end
@@ -291,9 +293,8 @@ module JitCatch
     # Rails camelizes `admin/api_keys` with the app's acronyms.
     #: (Array[String] modules, String controller, String action) -> String
     def action(modules, controller, action)
-      names = [*modules, *controller.split("/")]
-      outer = names[0...-1] #: Array[String]
-      "#{outer.map { |name| @inflections.camelize(name) }.push("#{@inflections.camelize(names.last)}Controller").join("::")}##{action}"
+      names = [*modules, *controller.split("/")].map { |name| @inflections.camelize(name) }
+      "#{names.join("::")}Controller##{action}"
     end
 
     #: (Prism::Node? node) -> Array[Prism::Node]

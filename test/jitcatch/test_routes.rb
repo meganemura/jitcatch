@@ -128,4 +128,23 @@ class TestRoutes < Minitest::Test
     assert_equal [["/books/:book_id/reviews", "ReviewsController#create"], ["/books/:id", "BooksController#show"],
       ["/books/:id/shelve", "BooksController#shelve"], ["/about", "PagesController#about"], nil, ["/profile", "ProfilesController#update"]], found
   end
+
+  def test_a_missing_controller_is_not_a_namespace_or_a_top_level_controller
+    routes = JitCatch::Routes.parse(<<~RUBY)
+      get "bad", to: "#show"
+      get "no_action", to: "posts#"
+      resources :missing, controller: ""
+      namespace :admin do
+        get "bad", to: "/#show"
+      end
+      get "normal", to: "posts#index"
+      get "nested", to: "admin/posts#show"
+    RUBY
+    assert_empty routes.actions("GET /bad")
+    assert_empty routes.actions("GET /no_action")
+    assert_empty routes.actions("GET /missing")
+    assert_empty routes.actions("GET /admin/bad")
+    assert_equal ["PostsController#index"], routes.actions("GET /normal")
+    assert_equal ["Admin::PostsController#show"], routes.actions("GET /nested")
+  end
 end

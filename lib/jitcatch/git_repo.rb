@@ -13,8 +13,7 @@ module JitCatch
   class GitRepo
     attr_reader :dir #: String
 
-    # @rbs @prefix: String?
-    # @rbs @toplevel: String?
+    # @rbs @location: [String, String]?
     # @rbs @empty_tree: String?
 
     #: (String path) -> void
@@ -26,17 +25,11 @@ module JitCatch
     # The path of `dir` from the repository's top, with a trailing slash,
     # as `ruby/`, or "" at the top.
     #: () -> String
-    def prefix
-      locate
-      @prefix #: String
-    end
+    def prefix = locate[1]
 
     # The top of the repository, as git prints it.
     #: () -> String
-    def toplevel
-      locate
-      @toplevel #: String
-    end
+    def toplevel = locate[0]
 
     # `role` names the argument the ref came from, as `BASE`: a command
     # takes two refs, and git's own message names neither.
@@ -53,7 +46,7 @@ module JitCatch
     def base_rev(ref)
       rev(ref, "BASE")
     rescue GitError => err
-      child = ref.to_s[/\A(.+?)(?:\^1?|~1?)\z/, 1]
+      child = ref[/\A(.+?)(?:\^1?|~1?)\z/, 1]
       raise err unless child && root_commit?(child)
 
       empty_tree
@@ -143,16 +136,7 @@ module JitCatch
       )
       raise GitError, "git cat-file failed: #{stderr.strip}" unless status.success?
 
-      blobs = {} #: Hash[String, String]
-      offset = 0
-      while (newline = stdout.index("\n", offset))
-        header = stdout.byteslice(offset, newline - offset) #: String
-        oid, _type, size = header.split #: [String, String, String]
-        body = stdout.byteslice(newline + 1, size.to_i) #: String
-        blobs[oid] = as_utf8(body)
-        offset = newline + size.to_i + 2
-      end
-      blobs
+      parse_blobs(stdout, oids.size)
     end
 
     #: (String ref, String path) -> String?
@@ -205,6 +189,33 @@ module JitCatch
 
     private
 
+    # A missing object is a successful cat-file command with no blob body.
+    # Check each byte count and the separator before decoding the body.
+    #: (String stdout, Integer count) -> Hash[String, String]
+    def parse_blobs(stdout, count)
+      blobs = {} #: Hash[String, String]
+      offset = 0
+      count.times do
+        newline = stdout.index("\n", offset) or raise GitError, "git cat-file returned an incomplete header"
+        header = stdout.byteslice(offset, newline - offset) or raise GitError, "git cat-file returned an invalid header"
+        match = /\A([0-9a-f]+) blob (\d+)\z/.match(header) or raise GitError, "git cat-file did not return a blob: #{header}"
+        oid = match[1]
+        size = match[2].to_i
+        offset = newline + 1
+        unless size < stdout.bytesize - offset && stdout.getbyte(offset + size) == 10
+          raise GitError, "git cat-file returned an incomplete blob: #{oid}"
+        end
+
+        body = stdout.byteslice(offset, size) or raise GitError, "git cat-file returned an invalid blob: #{oid}"
+        blobs[oid] = as_utf8(body)
+        offset += size + 1
+      end
+      raise GitError, "git cat-file returned unexpected data" unless offset == stdout.bytesize
+
+      blobs
+    end
+
+
     # A ref that names no commit is no root, so the caller reports its own ref.
     #: (String ref) -> bool
     def root_commit?(ref)
@@ -227,16 +238,18 @@ module JitCatch
 
     # From a directory inside the repository, `ls-tree` and `grep` list only
     # that directory, by paths from it, which name no file of the diff.
-    #: () -> void
+    #: () -> [String, String]
     def locate
-      return if @toplevel
+      cached = @location
+      return cached if cached
 
       stdout, stderr, status = capture_in(@dir, "rev-parse", "--show-toplevel", "--show-prefix")
       raise GitError, "git rev-parse failed: #{stderr.strip}" unless status.success?
 
       top, prefix = stdout.lines.map(&:chomp)
-      @prefix = prefix.to_s
-      @toplevel = top
+      raise GitError, "git rev-parse returned no repository root" unless top && !top.empty?
+
+      @location = [top, prefix.to_s]
     end
 
     #: (String dir, *String args) -> [String, String, Process::Status]
