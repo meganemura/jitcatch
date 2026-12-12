@@ -511,9 +511,14 @@ module JitCatch
       reached = keys.empty? ? nil : reached_from(keys)
       calls = reached ? @calls.select { |call| reached.include?(call.enclosing) } : @calls
       calls.group_by(&:bare_name).filter_map { |bare, list|
-        next unless list.all? { |call| call.receiver.kind == "singleton" && call.receiver.const }
+        names = list.filter_map do |call|
+          receiver = call.receiver
+          name = receiver.const
+          name if receiver.kind == "singleton" && name.is_a?(String)
+        end
+        next unless names.size == list.size
 
-        [bare, list.map { |call| call.receiver.const }.uniq.sort]
+        [bare, names.uniq.sort]
       }.to_h
     end
 

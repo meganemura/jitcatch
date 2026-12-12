@@ -517,6 +517,24 @@ def test_relative_requires_are_every_require_relative_with_its_path
   ], found
 end
 
+  def test_only_named_singletons_count_and_duplicate_receivers_are_allowed
+    source = <<~'SOURCE'
+      class WriteTest
+        def test_calls
+          Zed.save
+          Alpha.save
+          Zed.save
+          Zed.flush
+          self.class.flush
+        end
+      end
+    SOURCE
+    index = JitCatch::SourceIndex.parse(source, file: "test/write_test.rb")
+    names = index.names_sent_only_to_constants("WriteTest#test_calls", nil)
+    assert_equal %w[Alpha Zed], names.fetch("save")
+    refute names.key?("flush")
+  end
+
   def test_names_sent_only_to_constants_follow_the_scope_of_the_mentions
     source = <<~'RUBY'
       class WriteTest
