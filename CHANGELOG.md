@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- `JitCatch::CoverageFile.method_lines` turns Ruby method counts into `context --coverage` input without counting a file load as a call.
 - `context` quotes factory and trait names when Ruby requires it. A call like `create(:"loan offer", :"late-fee")` keeps both symbols intact.
 
 - RSpec failure frames now use the same path normalization as the message, applied once even to quoted frames.

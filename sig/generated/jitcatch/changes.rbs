@@ -213,8 +213,8 @@ module JitCatch
     # : (Hash[String, String] test_sources, Array[String] entry_points) -> Array[doc]
     def entry_point_hits: (Hash[String, String] test_sources, Array[String] entry_points) -> Array[doc]
 
-    # : (doc method) -> Array[doc]
-    def coverage_hits: (doc method) -> Array[doc]
+    # : (doc method, Array[doc] coverage) -> Array[doc]
+    def coverage_hits: (doc method, Array[doc] coverage) -> Array[doc]
 
     # A test file that sends the endpoint's verb to a path ending in its
     # segments, as a request spec does.
@@ -465,6 +465,11 @@ module JitCatch
   end
 
   module CoverageFile
+    # Loading a file runs its def lines. Use the call counts instead so a
+    # one-line method and a method with a separate body work the same way.
+    # : (Hash[String, { methods: Hash[[Module, Symbol, Integer, Integer, Integer, Integer], Integer] }] result, ?root: String) -> Hash[String, Array[Integer]]
+    def self?.method_lines: (Hash[String, { methods: Hash[[ Module, Symbol, Integer, Integer, Integer, Integer ], Integer] }] result, ?root: String) -> Hash[String, Array[Integer]]
+
     # : (String path) -> Array[doc]
     def self?.load: (String path) -> Array[doc]
   end

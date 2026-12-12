@@ -359,6 +359,31 @@ bin/jitcatch assess --json run.json
 | 2 | Git error. |
 | 3 | `run` tested nothing: a side failed its setup check, no candidate file loaded on either side, or every row timed out, or found no database or no table, on a side. |
 
+### Which methods did a test call?
+
+Ruby's line coverage counts a `def` when the file loads. To count calls, start with `Coverage.start(methods: true)` and pass `Coverage.result` to `JitCatch::CoverageFile.method_lines`. It returns the definition lines of methods that ran, grouped by path relative to the current directory or the directory you pass as `root:`.
+
+In the example shop on the `regression` branch, save this as `collect.rb`. Start a fresh Ruby process for one test and load the collector before Minitest so its exit hook runs after the test.
+
+```ruby
+require "coverage"
+Coverage.start(methods: true)
+at_exit do
+  result = Coverage.result
+  require "jitcatch"
+  lines = JitCatch::CoverageFile.method_lines(result)
+  test = { id: "TestCart#test_volume_discount_above_threshold", file: "test/test_cart.rb", lines: lines }
+  File.write("hits.json", JSON.generate(format: "jitcatch-coverage-v1", tests: [test]))
+end
+```
+
+```sh
+ruby -r./collect.rb test/test_cart.rb -n test_volume_discount_above_threshold
+jitcatch context --coverage hits.json base regression
+```
+
+The measurement includes setup and teardown in that process. To collect several tests, combine their entries in the `tests` array. The v1 file stores line numbers, so it cannot distinguish two definitions on the same line. Ruby's method counters omit generated accessors such as `attr_reader`.
+
 ### Results
 
 | Bucket | Meaning |

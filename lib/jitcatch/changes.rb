@@ -533,8 +533,7 @@ module JitCatch
       text = source.b
       pending = [Prism.parse(source).value] #: Array[Prism::Node]
       spans = [] #: Array[[Integer, Integer]]
-      until pending.empty?
-        node = pending.pop #: Prism::Node
+      while (node = pending.pop)
         if node.is_a?(Prism::CallNode) && node.receiver.nil? && %i[raise fail].include?(node.name)
           spans << [node.location.start_offset, node.location.end_offset]
         else
@@ -600,8 +599,8 @@ module JitCatch
       methods.each do |method|
         node = method["new"] || method["old"]
         method["builders"] = constructor?(node) ? builders.fetch(node.qualifier) : []
-        found = if @coverage
-          coverage_hits(method)
+        found = if (coverage = @coverage)
+          coverage_hits(method, coverage)
         else
           # No test calls `initialize` by that name, so a file that writes
           # the word only reads or names the method.
@@ -653,13 +652,11 @@ module JitCatch
       found.keys.sort.first(TEST_CAP).map { |file| { "file" => file, "entry_points" => found[file].sort } }
     end
 
-    #: (doc method) -> Array[doc]
-    def coverage_hits(method)
+    #: (doc method, Array[doc] coverage) -> Array[doc]
+    def coverage_hits(method, coverage)
       node = method["new"] || method["old"]
       start_line = node.start_line
       end_line = node.end_line
-      # Only a run with a coverage file asks for coverage hits.
-      coverage = @coverage #: Array[doc]
       coverage.filter_map { |test|
         lines = test.dig("lines", node.file)
         next unless lines.is_a?(Array)
@@ -1344,6 +1341,21 @@ module JitCatch
 
   module CoverageFile
     module_function
+
+    # Loading a file runs its def lines. Use the call counts instead so a
+    # one-line method and a method with a separate body work the same way.
+    #: (Hash[String, { methods: Hash[[Module, Symbol, Integer, Integer, Integer, Integer], Integer] }] result, ?root: String) -> Hash[String, Array[Integer]]
+    def method_lines(result, root: Dir.pwd)
+      prefix = File.join(File.expand_path(root), "")
+      lines = {} #: Hash[String, Array[Integer]]
+      result.each do |path, data|
+        next unless path.start_with?(prefix)
+
+        called = data.fetch(:methods).filter_map { |key, count| key[2] if count.positive? }
+        lines[path.delete_prefix(prefix)] = called.uniq.sort unless called.empty?
+      end
+      lines.sort.to_h
+    end
 
     #: (String path) -> Array[doc]
     def load(path)

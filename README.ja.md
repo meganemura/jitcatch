@@ -470,6 +470,38 @@ bin/jitcatch assess --json run.json
 | 2 | git の失敗。 |
 | 3 | `run` は何もテストしなかった。ある側がセットアップの確認に失敗したか、どちらの側でも候補ファイルが 1 つも読み込めなかったか、すべての行がある側でタイムアウトしたか、データベースかテーブルが見つからなかった。 |
 
+### テストが呼んだメソッドを調べる
+
+Ruby の行カバレッジは、ファイルを読み込むだけで `def` の行を数える。
+呼び出しを調べるには、`Coverage.start(methods: true)` で計測し、`Coverage.result` を `JitCatch::CoverageFile.method_lines` に渡す。
+呼ばれたメソッドの定義行を、カレントディレクトリか `root:` に指定したディレクトリからの相対パスごとに返す。
+
+サンプルの shop で `regression` ブランチに切り替え、次の内容を `collect.rb` に保存する。
+テストごとに Ruby を起動する。
+Minitest より先にこのファイルを読み込むと、テストが終わった後に終了時の処理が走る。
+
+```ruby
+require "coverage"
+Coverage.start(methods: true)
+at_exit do
+  result = Coverage.result
+  require "jitcatch"
+  lines = JitCatch::CoverageFile.method_lines(result)
+  test = { id: "TestCart#test_volume_discount_above_threshold", file: "test/test_cart.rb", lines: lines }
+  File.write("hits.json", JSON.generate(format: "jitcatch-coverage-v1", tests: [test]))
+end
+```
+
+```sh
+ruby -r./collect.rb test/test_cart.rb -n test_volume_discount_above_threshold
+jitcatch context --coverage hits.json base regression
+```
+
+そのプロセスでの準備と後片付けも計測に含まれる。
+複数のテストを調べるときは、それぞれの結果を `tests` 配列にまとめる。
+v1 は行番号を使うため、同じ行にある複数の定義を区別できない。
+`attr_reader` などで生成したメソッドは Ruby のメソッド別の計測に含まれない。
+
 ### 結果
 
 | 区分 | 意味 |
