@@ -153,7 +153,7 @@ class TestRSpecRunner < Minitest::Test
         RUBY
       })
 
-      doc = execute(repo, tests)
+      doc = without_installed_launcher { execute(repo, tests) }
 
       rows = doc["tests"].to_h { |test| [test["name"], test.values_at("disposition", "line", "tags", "mentions")] }
       assert_equal({
@@ -347,7 +347,7 @@ class TestRSpecRunner < Minitest::Test
       run = ->(env) { with_env("RUBYLIB" => lib) { JitCatch::Assessor.apply(JitCatch::Runner.run(repo.dir, "base", "HEAD", tests, reruns: 0, timeout: 20, env: env)) }["tests"].fetch(0) }
       # The launcher is tried with the variables a candidate gets, so one
       # that --env does not pass cannot make the line plain rspec.
-      assert_equal JitCatch::Framework::RSpec.rerun("candidates/a_spec.rb", nil, 4, pin_root: false), run.call([])["rerun"]
+      assert_equal JitCatch::Framework::RSpec.rerun("candidates/a_spec.rb", nil, 4, pin_root: false), without_installed_launcher { run.call([]) }["rerun"]
       row = run.call(["RUBYLIB"])
 
       assert_equal "reported", row["disposition"], row["head"]["message"]
@@ -536,6 +536,20 @@ class TestRSpecRunner < Minitest::Test
       row = execute(repo, tests, reruns: 1)["tests"].fetch(0)
 
       assert_equal ["Cart #load", ["fail"]], [row["name"], row.fetch("reruns", []).map { |again| again["status"] }]
+    end
+  end
+
+  # The fixture has no Gemfile. A system install of jitcatch would let
+  # its child Ruby load the launcher even when RUBYLIB is not passed.
+  def without_installed_launcher(&block)
+    Dir.mktmpdir do |home|
+      FileUtils.mkdir_p([File.join(home, "gems"), File.join(home, "specifications")])
+      %w[rspec-core rspec-support rspec-expectations diff-lcs].each do |name|
+        spec = Gem::Specification.find_by_name(name)
+        File.symlink(spec.full_gem_path, File.join(home, "gems", spec.full_name))
+        File.symlink(spec.loaded_from, File.join(home, "specifications", File.basename(spec.loaded_from)))
+      end
+      with_env({ "GEM_HOME" => home, "GEM_PATH" => home }, &block)
     end
   end
 
