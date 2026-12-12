@@ -120,3 +120,7 @@ readers: 1 for 1 changed value
 ```
 
 A row is the place (`commit:path:line`, which `git show` takes), how it reads the value (`mechanism`), its score, `rank:` (why it scores what it does), `why:` (what the source says), `also:` (more places of the same kind for the same value), and `test:` (what a test would check). `note:` marks a row on a line the change itself edits. Rows go from the highest score down, at most 10 in all; the first line counts the rest, and `--all-readers` prints every one, in the text and in `--json`. A row that a method's `callsites:` already lists, or a plain read inside a method that a constant's `read_by:` already lists, is left out. `not seen:` names what the reader cannot see: it names a record's model by the name of its variable or method (`@branch`, `home_branch`, `branches`), so `x = Branch.first; link_to x` is not listed. A history with no `app/`, `config/routes.rb`, or `config/application.rb`, such as a gem's, has no models, routes, or templates, so there it names only the two that any Ruby hides.
+
+---
+
+[Japanese](README.ja.md)
