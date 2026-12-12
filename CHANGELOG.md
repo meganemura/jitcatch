@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- When `--repo` selects an app under `test/` or `spec/`, `context` distinguishes its source files from its own tests. Reported paths still start at the repository root.
 - `JitCatch::CoverageFile.method_lines` turns Ruby method counts into `context --coverage` input without counting a file load as a call.
 - `context` quotes factory and trait names when Ruby requires it. A call like `create(:"loan offer", :"late-fee")` keeps both symbols intact.
 

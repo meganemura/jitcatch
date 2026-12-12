@@ -999,6 +999,8 @@ module JitCatch
       paths.to_h { |path| [path, head_idx["sources"][path] || base_idx["sources"][path]] }
     end
 
+    # Classify paths relative to the selected project. Its own parent
+    # directories can include test/ or spec/ in a monorepo.
     # A project kept as a fixture under test/ or spec/ (a small Rails app in
     # `test/fixture/depot`) holds code of its own in app/, lib/, config/,
     # and db/. That code tests nothing, so it is no test a `tests:` line
@@ -1008,7 +1010,7 @@ module JitCatch
 
     #: (String path) -> bool
     def fixture_code?(path)
-      parts = path.split("/")
+      parts = path.delete_prefix(@git.prefix).split("/")
       at = parts.index { |part| FIXTURE_DIR.match?(part) }
       return false unless at && parts.first(at).any? { |part| %w[test spec].include?(part) }
 
@@ -1023,7 +1025,7 @@ module JitCatch
       return false unless base.end_with?(".rb")
       return true if base.start_with?("test_") || base.end_with?("_test.rb")
 
-      parts = path.split("/")
+      parts = path.delete_prefix(@git.prefix).split("/")
       parts.include?("test") || parts.include?("spec")
     end
 

@@ -251,6 +251,30 @@ class TestChanges < Minitest::Test
     end
   end
 
+  def test_a_fixture_selected_as_the_project_has_its_own_code_and_tests
+    %w[test/fixture spec/fixtures].each do |parent|
+      with_repo do |repo|
+        project = "#{parent}/shop"
+        source = "#{project}/lib/shelf.rb"
+        tests = %W[#{project}/test/lib/check.rb #{project}/spec/shelf_spec.rb]
+        repo.write(source, "class Shelf\n  def count = 1\nend\n")
+        tests.each { |path| repo.write(path, "class Check\n  def example = Shelf.new.count\nend\n") }
+        repo.commit("base", date: "2026-02-11T00:00:00Z")
+        repo.branch("base")
+        repo.write(source, "class Shelf\n  def count = 2\nend\n")
+        repo.write(tests.first, "class Check\n  def example = Shelf.new.count + 1\nend\n")
+        repo.commit("Count two.", date: "2026-02-12T00:00:00Z")
+
+        assert_empty JitCatch::Changes.between(repo.dir, "base", "HEAD")["methods"]
+        doc = JitCatch::Changes.between(File.join(repo.dir, project), "base", "HEAD")
+        assert_equal ["Shelf#count"], doc["methods"].map { |item| item["name"] }
+        method = doc["methods"].first
+        assert_equal source, method["file"]
+        assert_equal tests.sort, method["existing_tests"].map { |hit| hit["file"] }.sort
+      end
+    end
+  end
+
   # A grep for a member such as `code` finds files that never touch its
   # class, and the app code of a fixture project under test/ tests nothing.
   def test_a_member_grep_needs_its_class_and_fixture_app_code_is_no_test

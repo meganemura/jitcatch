@@ -363,6 +363,8 @@ module JitCatch
     # : (doc base_idx, doc head_idx) -> Hash[String, String]
     def test_sources_for: (doc base_idx, doc head_idx) -> Hash[String, String]
 
+    # Classify paths relative to the selected project. Its own parent
+    # directories can include test/ or spec/ in a monorepo.
     # A project kept as a fixture under test/ or spec/ (a small Rails app in
     # `test/fixture/depot`) holds code of its own in app/, lib/, config/,
     # and db/. That code tests nothing, so it is no test a `tests:` line

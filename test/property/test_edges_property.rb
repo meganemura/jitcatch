@@ -5,6 +5,15 @@ require_relative "property_helper"
 class TestEdgesProperty < Minitest::Test
   NAMES = %w[m0 m1 m2].freeze
 
+  # The synthetic sources in the graph are paths from the project root,
+  # independent of where this suite runs.
+  def changes
+    git = JitCatch::GitRepo.new(__dir__)
+    def git.prefix = ""
+
+    JitCatch::Changes.new(git, "base", "head")
+  end
+
   # `K.new` also reaches K#initialize when K defines one. A value the
   # source does not type goes to the class its name names: `value` to Value.
   def test_a_call_edge_goes_only_to_the_class_its_receiver_names
@@ -19,7 +28,7 @@ class TestEdgesProperty < Minitest::Test
       end
       caller_src = "class Caller\n  def initialize(kept)\n    @held = K0.new\n    @kept = kept\n  end\n\n#{bodies.each_with_index.map { |body, i| "  def c#{i}(value)\n    #{body}\n  end\n" }.join("\n")}end\n"
       index = JitCatch::SourceIndex.parse(classes.join("\n") + caller_src, file: "lib/x.rb")
-      edges = JitCatch::Changes.allocate.send(:edges_for, { "methods" => index.methods, "calls" => index.calls, "template_calls" => [], "namespaces" => index.namespaces, "superclasses" => index.superclasses })
+      edges = changes.send(:edges_for, { "methods" => index.methods, "calls" => index.calls, "template_calls" => [], "namespaces" => index.namespaces, "superclasses" => index.superclasses })
         .select { |edge| edge["from"].start_with?("Caller#c") }
 
       expected = calls.each_with_index.flat_map do |(shape, klass, name), i|
@@ -49,7 +58,7 @@ class TestEdgesProperty < Minitest::Test
       classes = defined.map { |klass, defs| "class #{klass}\n#{defs.map { |item| "  def #{item}\n    1\n  end\n" }.join}end\n" }
       caller_src = "class Caller\n  def call(value)\n    pick(value).#{name}\n  end\n\n  def pick(value)\n    #{body}\n  end\nend\n"
       index = JitCatch::SourceIndex.parse(classes.join("\n") + caller_src, file: "lib/x.rb")
-      edges = JitCatch::Changes.allocate.send(:edges_for, { "methods" => index.methods, "calls" => index.calls, "template_calls" => [], "namespaces" => index.namespaces, "superclasses" => index.superclasses })
+      edges = changes.send(:edges_for, { "methods" => index.methods, "calls" => index.calls, "template_calls" => [], "namespaces" => index.namespaces, "superclasses" => index.superclasses })
         .select { |edge| edge["from"] == "Caller#call" && edge["to"].start_with?("K") }
 
       constants = returned.include?("value") ? [] : returned.grep(/\AK/).uniq
