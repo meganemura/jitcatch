@@ -20,9 +20,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # The floor runs test/run.rb alone. It needs no gems, and hegeltest
-          # needs Ruby 3.4, so no bundle is installed there.
-          - ruby: "3.3"
+          # The floor runs test/run.rb alone. It needs no gems, so no bundle
+          # is installed there, and the run uses the prism and minitest Ruby ships.
+          - ruby: "3.4"
             bundler: none
             property: false
           - ruby: "4.0"

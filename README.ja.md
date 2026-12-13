@@ -8,7 +8,7 @@ jitcatch は、親コミットでは成功し、変更後に失敗する Ruby �
 
 ## Rails アプリでのクイックスタート
 
-Ruby 3.3 以降、git、そして spec を RSpec（`rspec-rails`）で走らせるアプリが要る。
+Ruby 3.4 以降、git、そして spec を RSpec（`rspec-rails`）で走らせるアプリが要る。
 以下の手順はすべてアプリのルートディレクトリで実行する。
 
 ### 1. gem を足す
@@ -111,7 +111,7 @@ jitcatch は両側の新しいチェックアウトでアプリを起動し、�
 
 ## アプリなしで試す
 
-Ruby 3.3 以降と git が要る。
+Ruby 3.4 以降と git が要る。
 
 ```sh
 gem install jitcatch

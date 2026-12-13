@@ -8,15 +8,15 @@ This file is for agents changing this repository. The usage loop for an agent ap
 ruby -Ilib test/run.rb
 ```
 
-Ruby 3.3 or newer. No gems. `minitest` and `prism` ship with Ruby.
+Ruby 3.4 or newer. No gems. `minitest` and `prism` ship with Ruby.
 
-Run it on Ruby 3.3 as well as on the newest Ruby before you push. Ruby 3.3 ships Prism 0.19, and the Prism API changed in 1.0: Prism 0.19 has no `ConstantPathNode#name`, for example. Outside a bundle, `test/test_helper.rb` loads the oldest installed `prism` and `minitest`, which are the ones that ship with Ruby, so the run matches a bare Ruby even when newer gems are installed. It also sets `MT_NO_PLUGINS`. A Ruby 3.3 with a newer prism must print `prism 0.19.0` here:
+Run it on Ruby 3.4 as well as on the newest Ruby before you push. Ruby 3.4 ships an older Prism than the bundle (Ruby 3.4.13 ships Prism 1.5.3). Outside a bundle, `test/test_helper.rb` loads the oldest installed `prism` and `minitest`, which are the ones that ship with Ruby, so the run matches a bare Ruby even when newer gems are installed. It also sets `MT_NO_PLUGINS`. A Ruby 3.4.13 with a newer prism must print `prism 1.5.3` here:
 
 ```sh
 ruby -Ilib -e 'require "./test/test_helper"; puts "prism #{Prism::VERSION}"; $stdout.flush; exit!(0)'
 ```
 
-The property tests in `test/property/` use hegeltest, which needs Ruby 3.4 or newer:
+The property tests in `test/property/` use hegeltest:
 
 ```sh
 bundle install
@@ -34,7 +34,7 @@ bundle exec steep check
 
 A change to `lib/` keeps `steep check` at no errors and no warnings, and commits the `sig/generated/` that the first command writes. `sig-deps/` holds the few signatures `lib/` calls that the bundled RBS does not declare; Steep reads it, and the gem does not ship it.
 
-CI (`.github/workflows/ci.yml`) runs `test/run.rb` on Ruby 3.3 with no bundle, and both suites on Ruby 4.0. Its `types` job regenerates `sig/generated/`, fails when that changes a file or adds one, and runs `steep check`.
+CI (`.github/workflows/ci.yml`) runs `test/run.rb` on Ruby 3.4 with no bundle, and both suites on Ruby 4.0. Its `types` job regenerates `sig/generated/`, fails when that changes a file or adds one, and runs `steep check`.
 
 `test/jitcatch/test_rspec_runner.rb` runs the real `rspec-core` on a Rails-shaped fixture (`.rspec`, `spec/spec_helper.rb`, `spec/rails_helper.rb`, no Rails gem). `rspec-core` and `rspec-expectations` are development gems in the `Gemfile`. `test/run.rb` loads no bundle, so there those tests skip on a Ruby that does not have `rspec-core` installed, which includes the Ruby 3.3 CI job. Run them with `bundle exec ruby -Ilib test/jitcatch/test_rspec_runner.rb`. CI does that on Ruby 4.0 with `JITCATCH_RSPEC=required`, which turns the skip into a failure. A rule that must hold for Minitest and RSpec alike gets a test in both runner files on one shared history: `inherited_history` in `test/test_helper.rb` is the unchanged subclass that still calls a removed method. A rerun line is checked by running it: split it with `Shellwords` and run it from the repository root, as printed.
 
