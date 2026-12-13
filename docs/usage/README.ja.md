@@ -11,7 +11,7 @@ jitcatch はそのテストを両方のリビジョンで走らせ、フレー�
 
 方法は Meta の catching JiT tests に沿う（[Harden and Catch](https://arxiv.org/abs/2504.16472)、Meta での報告は [Just-in-Time Catching Test Generation at Meta](https://arxiv.org/abs/2601.22832)）。
 
-Ruby 3.3 以降。
+Ruby 3.4 以降。
 追加の gem はない。
 `minitest` と `prism` は Ruby に付いている。
 `jitcatch --version`（または `-v`）は `jitcatch 0.2.1` を出し、`--help` はコマンドの一覧を出す。

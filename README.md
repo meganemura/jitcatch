@@ -7,7 +7,7 @@ jitcatch keeps the Ruby tests that pass on the parent of a change and fail on th
 
 ## Quick start in your Rails app
 
-You need Ruby 3.3 or newer, git, and an app whose specs run with RSpec (`rspec-rails`). Run each step from the app's root.
+You need Ruby 3.4 or newer, git, and an app whose specs run with RSpec (`rspec-rails`). Run each step from the app's root.
 
 ### 1. Add the gem
 
@@ -87,7 +87,7 @@ The spec passed on the parent and fails on the commit, so it is `reported`: the 
 
 ## Try it without an app
 
-You need Ruby 3.3 or newer and git.
+You need Ruby 3.4 or newer and git.
 
 ```sh
 gem install jitcatch

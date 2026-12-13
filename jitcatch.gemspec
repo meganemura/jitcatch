@@ -11,8 +11,8 @@ Gem::Specification.new do |spec|
   spec.description = "jitcatch runs candidate Minitest or RSpec files on two git revisions, drops flakes and other non-signals, and prints the tests that pass on the parent and fail on the change, with the changed methods each one reaches."
   spec.homepage = "https://github.com/meganemura/jitcatch"
   spec.license = "MIT"
-  # test/run.rb passes on Ruby 3.3 with the prism and minitest it ships.
-  spec.required_ruby_version = ">= 3.3"
+  # test/run.rb passes on Ruby 3.4 with the prism and minitest it ships.
+  spec.required_ruby_version = ">= 3.4"
   spec.metadata = {
     "source_code_uri" => spec.homepage,
     "changelog_uri" => "#{spec.homepage}/blob/main/CHANGELOG.md",
