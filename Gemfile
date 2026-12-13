@@ -5,10 +5,10 @@ source "https://rubygems.org"
 # test/run.rb needs no gems. The property tests in test/property use
 # hegeltest, and the RSpec engine tests in test/jitcatch/test_rspec_runner.rb
 # run the real rspec-core; without it they skip.
-gem "hegeltest", "0.5.1"
-gem "minitest", "6.0.6"
-gem "rspec-core", "3.13.6"
-gem "rspec-expectations", "3.13.5"
+gem "hegeltest", "0.5.8"
+gem "minitest", "6.1.0"
+gem "rspec-core", "3.13.7"
+gem "rspec-expectations", "3.13.6"
 
 # rbs-inline writes sig/generated from the comments in lib/, and Steep checks
 # lib/ against it. They run in the bundle; the job on the
@@ -16,5 +16,5 @@ gem "rspec-expectations", "3.13.5"
 group :types do
   gem "rbs-inline", "0.14.0", require: false
   gem "steep", "2.1.0", require: false
-  gem "typegap", "0.1.0", require: false
+  gem "typegap", "0.2.0", require: false
 end
